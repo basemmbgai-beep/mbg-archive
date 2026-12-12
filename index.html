@@ -354,12 +354,14 @@ const newer=(a,b)=>{const x=vNum(a),y=vNum(b);for(let i=0;i<3;i++){if((x[i]||0)!
 async function checkUpdate(){try{S.chk='';const r=await fetch('https://raw.githubusercontent.com/basemmbgai-beep/mbg-archive/main/package.json?t='+Date.now(),{cache:'no-store'});if(!r.ok){S.chk='err';return S.chk;}const j=await r.json();const v=(j.version||'').split('.').slice(-3);const nv='1.'+String(parseInt(v[2]||0)).padStart(2,'0');
  S.newVer=newer(nv,VERSION)?nv:'';S.chk=S.newVer?'new':'ok';if(S.view==='launch')render();}catch(e){S.chk='err';}return S.chk;}
 const updBtn=()=>S.newVer?'<button class="btn" data-act="doUpdate" style="width:100%;margin:0 0 12px;background:#f5c518;color:#222;border:0;font-weight:700">⬆️ هناك نسخة جديدة — v'+S.newVer+' (اضغط للتحديث)</button>':'';
+const TILES={files:['📁','ملفاتي'],appts:['📅','مواعيدي'],favs:['<svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5C7.6 1.5 4.2 4.9 4.2 9.2c0 5.6 7.8 13.3 7.8 13.3s7.8-7.7 7.8-13.3c0-4.3-3.4-7.7-7.8-7.7z" fill="#EA4335"/><circle cx="12" cy="9.2" r="3.2" fill="#fff"/></svg>','عناوين'],mgmt:['📊','إدارة'],set:['⚙️','الإعدادات'],notes:['📝','مذكرة'],tasks:['✅','مهمات']};
+const TL=k=>{const o=(S.set.tiles||{})[k]||{};return [o.ic||TILES[k][0],o.t||TILES[k][1]];};
 const vLaunch=()=>{const up0=upcoming().filter(x=>catOf(x.a)==='appt');const up=up0.length?up0.filter(x=>x.a.date===up0[0].a.date):[];const sm=(a,ic,t,sub,cls)=>'<button class="sbtn '+(cls||'')+'" data-act="'+a+'"><span class="si">'+ic+'</span><b>'+t+'</b><small>'+sub+'</small></button>';
  return '<div class="launch2">'+updBtn()+'<div class="srow"><div class="sbtn logo" data-act="logoTap"><img src="'+LOGO+'" alt=""><small style="color:#fff;opacity:.85;font-size:10px;margin-top:2px">v'+VERSION+'</small></div>'
- +sm('goFiles','📁','ملفاتي','🔒')+sm('goAppts','📅','مواعيدي',up0.length+'')
- +sm('goFavs','<svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5C7.6 1.5 4.2 4.9 4.2 9.2c0 5.6 7.8 13.3 7.8 13.3s7.8-7.7 7.8-13.3c0-4.3-3.4-7.7-7.8-7.7z" fill="#EA4335"/><circle cx="12" cy="9.2" r="3.2" fill="#fff"/></svg>','عناوين',metaOf('place').length+'')+sm('goMgmt','📊','إدارة','📍')+sm('goSet','⚙️','الإعدادات','🔒')
+ +sm('goFiles',TL('files')[0],TL('files')[1],'🔒')+sm('goAppts',TL('appts')[0],TL('appts')[1],up0.length+'')
+ +sm('goFavs',TL('favs')[0],TL('favs')[1],metaOf('place').length+'')+sm('goMgmt',TL('mgmt')[0],TL('mgmt')[1],'📍')+sm('goSet',TL('set')[0],TL('set')[1],'🔒')
  +'</div>'
- +'<div class="srow2">'+sm('goNotes','📝','مذكرة',(S.set.notes||[]).length+'')+sm('goTasks','✅','مهمات',(S.set.tasks||[]).filter(t=>!t.done).length+'')+'</div>'
+ +'<div class="srow2">'+sm('goNotes',TL('notes')[0],TL('notes')[1],(S.set.notes||[]).length+'')+sm('goTasks',TL('tasks')[0],TL('tasks')[1],(S.set.tasks||[]).filter(t=>!t.done).length+'')+'</div>'
  +'<h2 style="margin:18px 0 8px">'+(up.length?'أقرب موعد · '+fs(up[0].a.date):'المواعيد القادمة')+'</h2>'
  +(up.length?up.slice(0,6).map(({a,it})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="margin-top:4px;'+(isMed(a)?'font-weight:800;text-decoration:underline':'')+'" dir="auto">'+esc(a.title||'موعد')+(a.place?' · '+esc(pDisp(a.place).split('،')[0]):'')+'</div></div>';}).join(''):'<div class="empty">لا توجد مواعيد قادمة</div>')
  +'</div>';};
@@ -1128,6 +1130,7 @@ function vSettings(){
  +'<div class="s">حالة الإشعارات: '+(nOk?'مفعّلة':'غير مفعّلة')+'</div><div class="rowbtn"><button class="btn sm" data-act="perm">تفعيل الإشعارات</button><button class="btn sm" data-act="testNotif">تجربة الصوت</button></div>'
  +(ANDROID?'<div class="rowbtn"><button class="btn sm" data-act="battery">استثناء من توفير البطارية</button></div><div class="s" style="margin-top:6px">مهم لوصول التنبيهات في وقتها على أندرويد.</div>':'<div class="s" style="margin-top:6px">على الكمبيوتر التنبيهات تعمل والبرنامج مفتوح أو مصغّر قرب الساعة.</div>')+'</div>'
  +'<div class="card"><b>قراءة الأوراق (OCR)</b><label class="l">اللغات</label><select class="in" data-bind="set.lang" data-after="set"><option value="nld+eng" '+(S.set.lang==='nld+eng'?'selected':'')+'>هولندي + إنجليزي (أسرع)</option><option value="nld+eng+ara" '+(S.set.lang==='nld+eng+ara'?'selected':'')+'>هولندي + إنجليزي + عربي (أبطأ)</option></select><div class="s">القراءة تحتاج إنترنت أول مرة لتحميل ملفات اللغة.</div></div>'
+ +'<div class="card"><b>خيارات المطور</b><div class="s">تغيير أيقونات وأسماء أزرار الشاشة الرئيسية.</div><div class="rowbtn"><button class="btn sm" data-act="devOpts">🛠 تعديل الأيقونات والأسماء</button></div></div>'
  +'<div class="card"><b>الحسابات (Gmail)</b><div class="s" style="margin-top:6px">ربط الإيميلات وسحب الرسائل الرسمية تلقائياً هو المرحلة الثانية. يحتاج إعداد إذن Google مرة وحدة.</div></div>'
  +'<div class="card"><b>النسخة الأونلاين (GitHub)</b><div class="s">مستودع خاص Private تنشئه أنت. الرمز يُحفظ على جهازك فقط. الرفع فقط، ولا يحذف أي ملف أونلاين.</div><input class="in" dir="ltr" data-ghk="repo" placeholder="username/repo" value="'+esc(GH().repo||'')+'"><input class="in" dir="ltr" type="password" data-ghk="token" placeholder="Fine-grained token (Contents: write)" value="'+esc(GH().token||'')+'"><div class="s">'+S.items.filter(i=>!(S.set.synced||{})[i.id]||(S.set.msync||{})[i.id]!==metaKey(i)).length+' ملف لم يُرفع بعد</div><label class="s" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" data-ghauto '+(GH().auto?'checked':'')+'> رفع تلقائي بعد كل حفظ أو تعديل (يحتاج إنترنت)</label><div class="s">'+(S.set.lastSync?'آخر رفع تلقائي: '+new Date(S.set.lastSync).toLocaleString('ar'):'')+(S.set.syncErr?' · آخر خطأ: '+esc(S.set.syncErr):'')+'</div><button class="btn pri" data-act="ghSync">ارفع الآن</button></div>'
  +'<div class="card"><b>فهرسة النصوص للبحث</b><div class="s">'+S.items.filter(i=>!(i.text||'').trim()).length+' ملف بلا نص مقروء. اضغط لقراءة نصوص الصور وملفات PDF الممسوحة وحفظها للبحث.</div><div class="rowbtn"><button class="btn" data-act="reindex">فهرسة الملفات الآن</button></div></div>'
@@ -1478,6 +1481,16 @@ function vFam(){return '<h2>🔗 Al Graoui Family</h2><div class="s" style="marg
  +'<div class="rowbtn"><button class="btn sm" data-act="famSendAppts">⬆️ أرسل مواعيد</button><button class="btn sm" data-act="famSendPlaces">⬆️ أرسل عناوين</button></div>'
  +'<div class="rowbtn"><button class="btn sm" data-act="famGetAppts">⬇️ استيراد مواعيد</button><button class="btn sm" data-act="famGetPlaces">⬇️ استيراد عناوين</button></div>'
  +'<div class="rowbtn"><button class="btn sm" data-act="famLogin">🔑 دخول</button><button class="btn sm" data-act="famLogout">خروج</button></div><div class="sp"></div>';}
+
+
+Object.assign(acts,{devOpts(){const m=$('#modal');m.hidden=false;const NM={files:'الملفات',appts:'المواعيد',favs:'العناوين',mgmt:'الإدارة',set:'الإعدادات',notes:'المذكرة',tasks:'المهمات'};
+ m.innerHTML='<div class="box" style="max-height:88vh;overflow:auto;text-align:right"><p><b>🛠 خيارات المطور</b></p><div class="s">اكتب إيموجي واحد للأيقونة (أو اتركها فاضية للأصلية) والاسم الجديد.</div>'
+ +Object.keys(TILES).map(k=>{const o=(S.set.tiles||{})[k]||{};return '<div style="display:flex;gap:6px;margin-top:8px;align-items:center"><span class="s" style="width:62px;flex:none">'+NM[k]+'</span><input class="in" data-dk="'+k+'" data-f="ic" value="'+esc(o.ic&&o.ic.indexOf('<')<0?o.ic:o.ic||'')+'" placeholder="'+(TILES[k][0].indexOf('<')<0?TILES[k][0]:'📍')+'" style="width:64px;text-align:center;flex:none"><input class="in" data-dk="'+k+'" data-f="t" value="'+esc(o.t||'')+'" placeholder="'+esc(TILES[k][1])+'"></div>';}).join('')
+ +'<div class="rw"><button class="btn pri" data-m="ok">حفظ</button><button class="btn" data-m="rs">إرجاع الأصلي</button><button class="btn" data-m="x">إلغاء</button></div></div>';
+ m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;
+  if(k==='ok'){const T={};m.querySelectorAll('[data-dk]').forEach(i=>{const v=i.value.trim();if(v){(T[i.dataset.dk]=T[i.dataset.dk]||{})[i.dataset.f]=v;}});S.set.tiles=T;saveSet();toast('تم الحفظ');}
+  else if(k==='rs'){S.set.tiles={};saveSet();toast('رجعت الأصلية');}
+  m.hidden=true;render();};}});
 
 /* ---------- start ---------- */
 (async function(){
