@@ -94,7 +94,7 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 #lockscr .dots{margin:0}#lockscr .lkc{margin-top:12px;background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:12px;padding:10px 18px;font:600 15px inherit;font-family:inherit}
 .launch{min-height:80vh;display:flex;flex-direction:column;justify-content:center;gap:16px}.launch .lt{font-size:24px;font-weight:800;text-align:center;margin-bottom:12px}
 .launch2{padding-top:6px}.ltop{display:flex;align-items:stretch;gap:8px}.srow{flex:1;display:flex;gap:6px}.srow .sbtn{flex:1;min-width:0;min-height:96px;padding:10px 2px}.lbrand{width:66px;flex:none;display:flex;align-items:center}.lbrand img{margin:0!important}
-.sbtn{border:0;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.1);padding:12px 6px;font-family:inherit;color:#0f6d63;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:84px;justify-content:center}.sbtn.pri{background:#0f6d63;color:#fff}.sbtn .si{font-size:28px}.sbtn b{font-size:13px}.sbtn small{font-size:11px;opacity:.8}
+.sbtn{border:0;border-radius:16px;background:#0f6d63;box-shadow:0 2px 8px rgba(0,0,0,.18);padding:12px 6px;font-family:inherit;color:#fff;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:84px;justify-content:center}.sbtn.pri{background:#0f6d63;color:#fff}.sbtn .si{font-size:28px}.sbtn b{font-size:13px}.sbtn small{font-size:12px;opacity:.9;min-height:16px}
 .lbtn{border:0;border-radius:20px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.1);padding:24px 18px;font:800 22px inherit;font-family:inherit;color:#0f6d63;display:flex;flex-direction:column;align-items:center;gap:4px}.lbtn.big{background:#0f6d63;color:#fff;padding:34px 18px}.lbtn small{font:500 14px inherit;font-family:inherit;opacity:.85}.lbtn .li{font-size:34px}
 .calh{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.calg .wd{text-align:center;font-size:12px;color:#667;padding:4px 0}
 .cd{min-height:68px;border-radius:8px;background:#fff;padding:3px;overflow:hidden;cursor:pointer;border:1px solid #e8e3d6}.cd.e{background:none;border:0;cursor:default}.cd .dn{font-weight:700;font-size:13px;text-align:center;margin-bottom:2px}
@@ -343,8 +343,8 @@ document.addEventListener('visibilitychange',async()=>{if(document.hidden){hideA
  if(hideAt&&Date.now()-hideAt>60000&&!gating){gating=true;S.filesOK=false;S.sel=null;if(!wide())S.view='launch';render();await gate('start');gating=false;}});
 const vLaunch=()=>{const up=upcoming();const sm=(a,ic,t,sub,cls)=>'<button class="sbtn '+(cls||'')+'" data-act="'+a+'"><span class="si">'+ic+'</span><b>'+t+'</b><small>'+sub+'</small></button>';
  return '<div class="launch2"><div class="ltop"><div class="lbrand">'+logoImg(66,16)+'</div><div class="srow">'
- +sm('goFiles','📁','ملفاتي','🔒','pri')+sm('goAppts','📅','مواعيدي',up.length+'')
- +sm('goFavs','⭐','المفضلة',metaOf('place').length+'')+sm('goMgmt','📊','إدارة','')
+ +sm('goFiles','📁','ملفاتي','🔒')+sm('goAppts','📅','مواعيدي',up.length+'')
+ +sm('goFavs','⭐','المفضلة',metaOf('place').length+'')+sm('goMgmt','📊','إدارة','📍')
  +'</div></div>'
  +'<h2 style="margin:18px 0 8px">المواعيد القادمة</h2>'
  +(up.length?up.slice(0,6).map(({a,it})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin-top:4px" dir="auto">'+esc(a.title||'موعد')+(a.place?' · '+esc(a.place.split('،')[0]):'')+'</div></div>';}).join(''):'<div class="empty">لا توجد مواعيد قادمة</div>')
