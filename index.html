@@ -594,10 +594,23 @@ function vInv(){
  for(const co of Object.keys(g).sort()){const open=S.openCo===co;
   h+='<div class="card" style="padding:0;overflow:hidden"><div class="row" style="margin:0;border:0;border-radius:0;'+(open?'background:var(--acb)':'')+'" data-act="co" data-co="'+esc(co)+'"><b class="grow" dir="ltr" style="text-align:right">'+esc(co)+'</b><button class="x" style="color:var(--ac);margin-inline-end:6px" data-act="renOrg" data-o="'+esc(co)+'" data-kind="invoice" aria-label="إعادة تسمية">✎</button><span class="s">'+g[co].length+' فاتورة '+(open?'▾':'▸')+'</span></div>'+(open?'<div style="padding:8px">'+g[co].map(itemRow).join('')+'</div>':'')+'</div>';}
  return h;}
+function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m.hidden=false;
+ m.innerHTML='<div class="box" style="max-height:88vh;overflow:auto"><p><b>'+(edit?'تعديل الموعد':'موعد جديد')+'</b></p>'
+ +'<label class="l">ما هو الموعد؟</label><input class="in" id="af_t" dir="auto" value="'+esc(v.title)+'" placeholder="مثال: موعد عند الطبيب">'
+ +'<label class="l">المكان</label><input class="in" id="af_p" dir="auto" value="'+esc(v.place)+'" placeholder="العنوان أو اسم المكان">'
+ +'<div class="grid2"><div><label class="l">التاريخ</label><input class="in" id="af_d" type="date" value="'+v.date+'"></div><div><label class="l">الوقت</label><input class="in" id="af_h" type="time" value="'+v.time+'"></div></div>'
+ +'<label class="l">ملاحظات</label><textarea class="in" id="af_n" rows="3" dir="auto">'+esc(v.note)+'</textarea>'
+ +'<div class="rw" style="flex-wrap:wrap"><button class="btn pri" data-m="ok">حفظ</button>'+(edit&&hasFile?'<button class="btn" data-m="open">فتح الملف</button>':'')+(edit?'<button class="btn warn" data-m="del">حذف</button>':'')+'<button class="btn" data-m="x">إلغاء</button></div></div>';
+ m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;
+  if(k==='x'){m.hidden=true;res(null);return;}
+  if(k==='del'){m.hidden=true;res({del:true});return;}
+  if(k==='open'){m.hidden=true;res({open:true});return;}
+  const r={title:$('#af_t').value.trim(),place:$('#af_p').value.trim(),date:$('#af_d').value,time:$('#af_h').value,note:$('#af_n').value.trim()};
+  if(!r.title||!r.date){toast('اكتب اسم الموعد والتاريخ');return;}m.hidden=true;res(r);};});}
 const WD=['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 function apptsOn(d){const o=[];for(const it of VIS())for(const a of it.appts||[])if(a.date===d)o.push({a,it});return o.sort((x,y)=>(x.a.time||'').localeCompare(y.a.time||''));}
-function apCard(a,it){return '<div class="card" data-act="open" data-id="'+it.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between"><b>'+(a.time||'طوال اليوم')+'</b><span class="chip">'+esc(it.org)+'</span></div><div style="margin-top:6px">'+esc(a.title)+'</div><div class="s" dir="auto">'+esc(it.title)+'</div></div>';}
+function apCard(a,it){return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between"><b>'+(a.time||'طوال اليوم')+'</b><span class="chip">'+esc(it.org)+'</span></div><div style="margin-top:6px">'+esc(a.title)+'</div>'+(a.place?'<div class="s">📍 '+esc(a.place)+'</div>':'')+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'</div>';}
 function vCal(){
  S.calM=S.calM||new Date(new Date().getFullYear(),new Date().getMonth(),1);S.calDay=S.calDay||today();
  const m=S.calM,y=m.getFullYear(),mo=m.getMonth(),first=new Date(y,mo,1).getDay(),dim=new Date(y,mo+1,0).getDate();
@@ -606,9 +619,9 @@ function vCal(){
  for(let i=0;i<first;i++)h+='<div class="cd e"></div>';
  for(let d=1;d<=dim;d++){const k=y+'-'+pad(mo+1)+'-'+pad(d),ev=by[k]||[];
   h+='<div class="cd'+(k===today()?' td':'')+(k===S.calDay?' sel':'')+'" data-act="calDay" data-d="'+k+'"><div class="dn">'+d+'</div>'+ev.slice(0,2).map(e=>'<div class="ce" dir="auto">'+esc(e.a.title)+'</div>').join('')+(ev.length>2?'<div class="cm">+'+(ev.length-2)+'</div>':'')+'</div>';}
- h+='</div><h2>'+fd(S.calDay)+'</h2>';
+ h+='</div><div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px"><h2 style="margin:0">'+fd(S.calDay)+'</h2><button class="btn pri sm" data-act="newAppt" data-d="'+S.calDay+'">+ موعد بهذا اليوم</button></div>';
  const day=apptsOn(S.calDay);h+=day.length?day.map(({a,it})=>apCard(a,it)).join(''):'<div class="empty">لا مواعيد في هذا اليوم</div>';
- return h+'<div class="rowbtn"><button class="btn pri" data-act="newAppt" data-d="'+S.calDay+'">+ موعد جديد بهذا اليوم</button></div>';}
+ return h;}
 function vAppts(){
  const up=upcoming(),past=pastAppts();S.apView=S.apView||'list';
  let h='<h1>المواعيد</h1><div class="rowbtn" style="margin:0 0 10px"><button class="btn sm '+(S.apView==='list'?'pri':'')+'" data-act="apView" data-v="list">قائمة</button><button class="btn sm '+(S.apView==='cal'?'pri':'')+'" data-act="apView" data-v="cal">تقويم</button><button class="btn sm" data-act="newAppt" data-d="'+(S.calDay||today())+'">+ موعد جديد</button></div>';
@@ -616,8 +629,8 @@ function vAppts(){
  h+='<div class="s">تُضاف تلقائياً من أي ورقة فيها موعد</div><div class="sp"></div>';
  if(!up.length)h+='<div class="empty">لا مواعيد قادمة</div>';
  h+=up.map(({a,it})=>{const n=daysTo(a.date);
-  return '<div class="card" data-act="open" data-id="'+it.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin:6px 0">'+esc(a.title)+' · <span dir="ltr">'+esc(it.org)+'</span></div><div class="s" dir="auto">'+esc(it.title)+'</div><div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
- if(past.length)h+='<h2>مواعيد منتهية</h2>'+past.slice(0,10).map(({a,it})=>'<div class="row" data-act="open" data-id="'+it.id+'"><div class="grow"><div class="t">'+fd(a.date)+' · '+esc(a.title)+'</div><div class="s" dir="auto">'+esc(it.org)+'</div></div></div>').join('');
+  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin:6px 0">'+esc(a.title)+(a.place?' · 📍 '+esc(a.place):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
+ if(past.length)h+='<h2>مواعيد منتهية</h2>'+past.slice(0,10).map(({a,it})=>'<div class="row" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'"><div class="grow"><div class="t">'+fd(a.date)+' · '+esc(a.title)+'</div><div class="s" dir="auto">'+esc(it.org)+'</div></div></div>').join('');
  return h;}
 function vSettings(){
  const nOk=ANDROID?ANDROID.canNotify():('Notification' in window&&Notification.permission==='granted');
@@ -718,11 +731,17 @@ const acts={
  calNext(){S.calM=new Date(S.calM.getFullYear(),S.calM.getMonth()+1,1);render();},
  calToday(){S.calM=null;S.calDay=today();render();},
  calDay(d){S.calDay=d.d;render();},
- async newAppt(d){const m=$('#modal');m.hidden=false;
-  m.innerHTML='<div class="box"><p>موعد جديد ('+fd(d.d)+')</p><input class="in" id="na" dir="auto" placeholder="عنوان الموعد"><input class="in" id="nt" type="time"><input class="in" id="nd" type="date" value="'+d.d+'"><div class="rw"><button class="btn pri" data-m="ok">حفظ</button><button class="btn" data-m="x">إلغاء</button></div></div>';
-  const r=await new Promise(res=>{m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v={t:($('#na').value||'').trim(),tm:$('#nt').value,dt:$('#nd').value};m.hidden=true;res(b.dataset.m==='ok'&&v.t&&v.dt?v:null);};});
-  if(!r)return;const it={id:uid(),title:r.t,subject:'',org:'مواعيدي',kind:'doc',source:'other',date:r.dt,year:+r.dt.slice(0,4),text:r.t,nb:0,mimes:[],createdAt:Date.now(),appts:[{id:uid(),date:r.dt,time:r.tm||'',title:r.t}]};
-  S.items.push(it);sortItems();await putItem(it);scheduleItem(it);S.calDay=r.dt;render();toast('تمت إضافة الموعد');},
+ async newAppt(d){const r=await apptForm({date:d.d||today(),title:'',place:'',time:'',note:''},false);if(!r)return;
+  const it={id:uid(),title:r.title,subject:'',org:'مواعيدي',kind:'doc',source:'other',date:r.date,year:+r.date.slice(0,4),text:r.title+' '+r.place+' '+r.note,nb:0,mimes:[],createdAt:Date.now(),appts:[{id:uid(),date:r.date,time:r.time,title:r.title,place:r.place,note:r.note}]};
+  S.items.push(it);sortItems();await putItem(it);scheduleItem(it);S.calDay=r.date;render();toast('تمت إضافة الموعد');},
+ async editAppt(d){const it=S.items.find(i=>i.id===d.id);if(!it)return;const a=(it.appts||[]).find(x=>x.id===d.a);if(!a)return;
+  const r=await apptForm({date:a.date,title:a.title,place:a.place||'',time:a.time||'',note:a.note||''},true,!!it.nb);if(!r)return;
+  if(r.open){await acts.open({id:it.id});return;}
+  cancelAppt(a);
+  if(r.del){it.appts=it.appts.filter(x=>x!==a);if(!it.nb&&!it.appts.length){await delItem(it.id);S.items=S.items.filter(x=>x.id!==it.id);}else await putItem(it);render();toast('حُذف الموعد');return;}
+  Object.assign(a,{date:r.date,time:r.time,title:r.title,place:r.place,note:r.note});
+  if(!it.nb){it.title=r.title;it.date=r.date;it.year=+r.date.slice(0,4);it.text=r.title+' '+r.place+' '+r.note;}
+  sortItems();await putItem(it);scheduleItem(it);S.calDay=r.date;render();toast('تم حفظ التعديل');},
  async goFiles(){if(!await gate('files'))return;S.filesOK=true;S.f={year:null,org:null,kind:null,q:''};S.view='home';S.sel=null;render();},
  goAppts(){S.view='appts';S.sel=null;render();},
  async open(d){if(!wide()&&!S.filesOK){if(!await gate('files'))return;S.filesOK=true;}const it=S.items.find(i=>i.id===d.id);if(lockedNow(it)){const pw=await askPass('هذا الملف مقفل بكلمة سر');if(!pw)return;if(!await chkLock(it.lock,pw)){toast('كلمة السر غير صحيحة');return;}S.unl.add(it.id);}S.sel=d.id;render();},
