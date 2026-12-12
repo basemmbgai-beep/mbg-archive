@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0F6B66">
+<title>أرشيف الجهات الرسمية</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700&display=swap">
+<style>
+:root{--g:#F5F3EE;--b:#E3DFD6;--b2:#CFC9BD;--ink:#1E2A32;--mu:#5F6B72;--ac:#0F6B66;--ac2:#0A4F4B;--acb:#E3F1EF;--am:#9A4A06;--amb:#FDF0DF;--er:#B3261E}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:'Tajawal',system-ui,sans-serif;background:var(--g);color:var(--ink);font-size:16px;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1{font-size:22px;margin:0 0 4px} h2{font-size:15px;margin:18px 0 8px;color:var(--mu);font-weight:500}
+.btn{height:46px;padding:0 18px;border-radius:12px;border:1px solid var(--b2);background:#fff;font-weight:500}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#fff;font-weight:700}
+.btn.warn{color:var(--er)}
+.btn.sm{height:36px;padding:0 12px;font-size:14px}
+.card{background:#fff;border:1px solid var(--b);border-radius:14px;padding:14px;margin-bottom:10px}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:3px 10px;border-radius:12px;background:var(--g);color:var(--mu);white-space:nowrap}
+.chip.ac{background:var(--acb);color:var(--ac2)} .chip.am{background:var(--amb);color:var(--am)} .chip.dim{opacity:.55}
+.page{min-height:100%;padding:18px 16px 100px;max-width:780px;margin:0 auto}
+.shell{display:grid;grid-template-columns:272px minmax(0,1fr) 400px;height:100vh}
+.shell aside{background:#fff;border-inline-end:1px solid var(--b);padding:20px 14px;overflow:auto}
+.shell main{overflow:auto;padding:22px 26px}
+.shell .detail{background:#fff;border-inline-start:1px solid var(--b);overflow:auto;padding:22px}
+.row{display:flex;gap:12px;align-items:center;padding:12px 14px;background:#fff;border:1px solid var(--b);border-radius:12px;margin-bottom:8px;cursor:pointer}
+.row.on{background:var(--acb);border-color:#BFD8D5}
+.ico{width:40px;height:48px;border-radius:6px;background:var(--g);border:1px solid var(--b);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--mu);flex:none}
+.grow{flex:1;min-width:0}
+.t{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
+.s{font-size:13px;color:var(--mu)}
+.col{display:flex;flex-direction:column;gap:4px;align-items:flex-end}
+.in{width:100%;height:44px;border:1px solid var(--b2);border-radius:10px;padding:0 12px;background:#fff;margin-bottom:8px}
+textarea.in{height:140px;padding:10px 12px;line-height:1.5;direction:ltr;text-align:left}
+label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.org{background:#fff;border:1px solid var(--b);border-radius:12px;padding:14px;cursor:pointer}
+.org b{display:block;direction:ltr;text-align:right}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.pill{padding:7px 16px;border-radius:20px;background:#fff;border:1px solid var(--b2);font-size:14px;cursor:pointer}
+.pill.on{background:var(--ac);color:#fff;border-color:var(--ac);font-weight:700}
+.alert{background:var(--amb);border-radius:12px;padding:12px 14px;margin:12px 0;color:#6B3A0F}
+.alert b{color:var(--am);display:block}
+.search{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--b2);border-radius:12px;height:48px;padding:0 14px;margin:10px 0}
+.search input{border:0;outline:0;flex:1;background:transparent;height:100%}
+.nav{position:fixed;inset:auto 0 0 0;height:68px;background:#fff;border-top:1px solid var(--b);display:flex;justify-content:space-around;align-items:center;font-size:12px;color:var(--mu);padding-bottom:env(safe-area-inset-bottom)}
+.nav button{background:none;border:0;color:inherit;padding:8px 6px;min-width:56px}
+.nav .on{color:var(--ac);font-weight:700}
+.fab{width:56px;height:56px;border-radius:50%!important;background:var(--ac)!important;color:#fff!important;margin-top:-26px;font-weight:700;font-size:12px;line-height:1.1;box-shadow:0 2px 8px #0003}
+.side-i{display:flex;justify-content:space-between;padding:10px 12px;border-radius:8px;cursor:pointer;font-size:15px}
+.side-i.on{background:var(--acb);color:var(--ac2);font-weight:700}
+.side-i.sub{padding-inline-start:30px;font-size:14px}
+.side-h{padding:14px 12px 6px;font-size:13px;color:var(--mu)}
+.pv img,.pv canvas{width:100%;border:1px solid var(--b);border-radius:10px;margin-bottom:8px;display:block}
+.mail{border:1px solid var(--b);border-radius:12px;padding:12px 14px;margin:10px 0}
+.appt{display:grid;grid-template-columns:1fr 90px 36px;gap:6px;align-items:center}
+.appt .in{margin:0}
+.x{width:36px;height:36px;border-radius:8px;border:1px solid var(--b2);background:#fff;color:var(--er)}
+#scan{position:fixed;inset:0;background:#14181B;z-index:50;display:flex;flex-direction:column;color:#fff}
+#scan[hidden],#busy[hidden],#modal[hidden]{display:none}
+#scan .vw{flex:1;position:relative;margin:12px 16px;border-radius:16px;overflow:hidden;background:#232A2F}
+#scan video{width:100%;height:100%;object-fit:cover}
+#scan .fr{position:absolute;inset:36px 28px;border:3px solid #4FD1C5;border-radius:10px;pointer-events:none}
+#scan .bar{height:120px;display:flex;align-items:center;justify-content:space-around}
+#scan .shut{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:none;padding:0}
+#scan .shut i{display:block;width:58px;height:58px;border-radius:50%;background:#fff;margin:auto}
+#scan .sb{min-width:64px;height:48px;border-radius:12px;background:#2A3238;border:0;color:#fff;padding:0 12px}
+#scan .sb.pri{background:#4FD1C5;color:#0B2B28;font-weight:700}
+#busy,#modal{position:fixed;inset:0;background:#000a;z-index:60;display:flex;align-items:center;justify-content:center;color:#fff;text-align:center;padding:24px}
+#busy .bx,#modal .box{background:#fff;color:var(--ink);border-radius:16px;padding:22px;min-width:260px;max-width:420px}
+#busy .pg{height:8px;background:var(--b);border-radius:4px;margin-top:12px;overflow:hidden}
+#busy .pg i{display:block;height:100%;width:0;background:var(--ac);transition:width .2s}
+#modal .rw{display:flex;gap:10px;justify-content:center}
+#toast{position:fixed;inset:auto 16px 84px 16px;display:flex;justify-content:center;pointer-events:none;z-index:70}
+#toast div{background:#1E2A32;color:#fff;padding:10px 16px;border-radius:12px;font-size:14px;max-width:420px}
+.empty{text-align:center;color:var(--mu);padding:40px 10px}
+.rowbtn{display:flex;gap:8px;margin-top:12px}
+.rowbtn .btn{flex:1}
+.mu{color:var(--mu)} .sp{height:8px}
+@media(max-width:979px){.nav{display:flex}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="scan" hidden>
+ <div style="padding:16px;display:flex;justify-content:space-between;align-items:center"><b>مسح ورقة</b><span id="scn" style="font-size:14px;padding:6px 14px;border-radius:20px;background:#2A3238">0 صفحات</span></div>
+ <div class="vw"><video id="cam" playsinline muted></video><div class="fr"></div></div>
+ <div class="bar"><button class="sb" data-act="scanGallery">المعرض</button><button class="shut" data-act="snap" aria-label="التقاط"><i></i></button><span style="display:flex;gap:8px"><button class="sb pri" data-act="scanDone">تم</button><button class="sb" data-act="scanClose">إغلاق</button></span></div>
+</div>
+<div id="busy" hidden><div class="bx"><div id="bt">…</div><div class="pg"><i id="bp"></i></div></div></div>
+<div id="modal" hidden></div>
+<div id="toast"></div>
+<input type="file" id="fi" multiple accept="image/*,application/pdf" hidden>
+<script>
+'use strict';
+const $=(s,r=document)=>r.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ANDROID=(typeof Android!=='undefined'&&Android&&typeof Android.schedule==='function')?Android:null;
+const pad=n=>String(n).padStart(2,'0');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const today=()=>{const n=new Date();return n.getFullYear()+'-'+pad(n.getMonth()+1)+'-'+pad(n.getDate());};
+const D=iso=>{const [y,m,d]=iso.split('-').map(Number);return new Date(y,m-1,d);};
+const fmtL=new Intl.DateTimeFormat('ar-u-nu-latn',{day:'numeric',month:'long',year:'numeric'});
+const fmtS=new Intl.DateTimeFormat('ar-u-nu-latn',{day:'numeric',month:'long'});
+const fd=iso=>iso?fmtL.format(D(iso)):'';
+const fs=iso=>iso?fmtS.format(D(iso)):'';
+const daysTo=iso=>Math.round((D(iso)-D(today()))/864e5);
+const norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[̀-ًͯ-ٰٟ]/g,'').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
+const clean1=s=>String(s||'').replace(/[\t\r\n]+/g,' ').trim();
+
+/* ---------- settings / state ---------- */
+const S={items:[],set:Object.assign({rt:'08:00',lang:'nld+eng'},JSON.parse(localStorage.getItem('mbg_set')||'{}')),
+  view:'home',f:{year:null,org:null,kind:null,q:''},sel:null,review:null,openCo:null,openYears:{}};
+const saveSet=()=>localStorage.setItem('mbg_set',JSON.stringify(S.set));
+
+/* ---------- storage ---------- */
+let db;
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('mbgarchive',1);
+ r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('items',{keyPath:'id'});d.createObjectStore('blobs');};
+ r.onsuccess=()=>{db=r.result;res();};r.onerror=()=>rej(r.error);});}
+function idb(store,mode,fn){return new Promise((res,rej)=>{const t=db.transaction(store,mode);const r=fn(t.objectStore(store));
+ t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);});}
+const putItem=it=>idb('items','readwrite',s=>s.put(it));
+const delItem=id=>idb('items','readwrite',s=>s.delete(id));
+const putBlob=(k,b)=>idb('blobs','readwrite',s=>s.put(b,k));
+const getBlob=k=>idb('blobs','readonly',s=>s.get(k));
+const delBlob=k=>idb('blobs','readwrite',s=>s.delete(k));
+async function loadAll(){S.items=await idb('items','readonly',s=>s.getAll())||[];sortItems();}
+const sortItems=()=>S.items.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.createdAt-a.createdAt);
+
+/* ---------- analysis ---------- */
+const MONTHS={januari:1,jan:1,februari:2,feb:2,maart:3,mrt:3,april:4,apr:4,mei:5,juni:6,jun:6,juli:7,jul:7,augustus:8,aug:8,september:9,sept:9,sep:9,oktober:10,okt:10,november:11,nov:11,december:12,dec:12};
+const ORGS=[
+ [/belastingdienst|toeslagen|aanslag inkomstenbelasting/,'Belastingdienst','gov'],
+ [/gemeente almere|almere\.nl/,'Gemeente Almere','gov'],
+ [/\buwv\b/,'UWV','gov'],[/\bduo\b|dienst uitvoering onderwijs/,'DUO','gov'],
+ [/\bsvb\b|sociale verzekeringsbank/,'SVB','gov'],[/\bcak\b/,'CAK','gov'],
+ [/immigratie- en naturalisatiedienst|\bind\b/,'IND','gov'],[/cjib/,'CJIB','gov'],[/\brdw\b/,'RDW','gov'],
+ [/kadaster/,'Kadaster','gov'],[/rijksoverheid/,'Rijksoverheid','gov'],[/kamer van koophandel|\bkvk\b/,'KVK','gov'],
+ [/zilveren kruis/,'Zilveren Kruis','ins'],[/\bvgz\b/,'VGZ','ins'],[/menzis/,'Menzis','ins'],[/\bfbto\b/,'FBTO','ins'],[/\bcz\b/,'CZ','ins'],[/achmea/,'Achmea','ins'],[/\bonvz\b/,'ONVZ','ins'],
+ [/vattenfall/,'Vattenfall','co'],[/vitens/,'Vitens','co'],[/ziggo/,'Ziggo','co'],[/odido/,'Odido','co'],[/\bkpn\b/,'KPN','co'],
+ [/eneco/,'Eneco','co'],[/essent/,'Essent','co'],[/greenchoice/,'Greenchoice','co'],[/budget thuis/,'Budget Thuis','co'],
+ [/ymere/,'Ymere','co'],[/woningnet/,'WoningNet','co'],[/temu/,'Temu','co'],[/bol\.com/,'Bol','co'],
+ [/shellrecharge|shell recharge/,'ShellRecharge','co'],[/coolblue/,'Coolblue','co'],[/amazon/,'Amazon','co'],
+ [/waternet/,'Waternet','co'],[/simyo/,'Simyo','co'],[/lebara/,'Lebara','co'],[/youfone/,'Youfone','co']
+];
+function parseDates(t){const out=[];let m;
+ const push=(y,mo,d,idx)=>{if(y<2000||y>2100||mo<1||mo>12||d<1||d>31)return;out.push({iso:y+'-'+pad(mo)+'-'+pad(d),idx});};
+ const r1=/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/g;
+ while((m=r1.exec(t)))push(+m[3],+m[2],+m[1],m.index);
+ const r2=/(\d{1,2})\s+(januari|februari|maart|april|mei|juni|juli|augustus|september|oktober|november|december|jan|feb|mrt|apr|jun|jul|aug|sept|sep|okt|nov|dec)\.?\s+(\d{4})/gi;
+ while((m=r2.exec(t)))push(+m[3],MONTHS[m[2].toLowerCase()],+m[1],m.index);
+ return out.sort((a,b)=>a.idx-b.idx);}
+function analyze(text,fname){
+ const t=text||'';const low=(t+' '+(fname||'')).toLowerCase();
+ let org=null,type=null;
+ for(const [re,name,ty] of ORGS){if(re.test(low)){org=name;type=ty;break;}}
+ if(!org){const g=low.match(/gemeente\s+([a-zà-ÿ]{3,})/);if(g){org='Gemeente '+g[1][0].toUpperCase()+g[1].slice(1);type='gov';}}
+ if(!org){const ln=t.split('\n').map(x=>x.trim()).find(x=>/[A-Za-z]{3}/.test(x)&&x.length<=36);if(ln){org=ln.replace(/[^\p{L}\p{N} .&-]/gu,'').trim()||null;type='?';}}
+ if(!org){org='غير مصنّف';type='?';}
+ const invRe=/factuur|invoice|totaalbedrag|te betalen|nota\b|fatura|rekening\s*nummer|vervaldatum/;
+ const kind=(type!=='gov'&&invRe.test(low))?'invoice':'doc';
+ let title='';
+ const sm=t.match(/(?:onderwerp|betreft)\s*[:\-]\s*(.{4,80})/i);
+ if(sm)title=sm[1].trim();
+ if(!title){title=t.split('\n').map(x=>x.trim()).find(x=>/[\p{L}]{4}/u.test(x)&&x.length>=6&&x.length<=70)||'';}
+ if(!title&&fname)title=fname.replace(/\.[^.]+$/,'');
+ if(!title)title='ورقة';
+ const dates=parseDates(t);const td=today();
+ const date=(dates.find(d=>d.iso<=td)||{}).iso||td;
+ const appts=[];const seen=new Set();
+ const kw=/afspraak|uitnodiging|gesprek|verwacht|spreekuur|onderzoek|bezoek|zitting|inleveren|uiterlijk|uiterste|vóór|voor\s+\d|bezwaar|betalen|betaling|vervaldatum|betaaldatum|deadline|termijn|herinnering|appointment|موعد/i;
+ for(const d of dates){if(d.iso<td)continue;
+  const pre=t.slice(Math.max(0,d.idx-140),d.idx);const ps=Math.max(pre.lastIndexOf('\n'),pre.lastIndexOf('. '));
+  const post=t.slice(d.idx,d.idx+160);const pe=post.slice(10).search(/\n|\.\s/);
+  const ctx=pre.slice(ps<0?0:ps+1)+post.slice(0,pe<0?160:pe+10);
+  if(!kw.test(ctx))continue;
+  const tm=ctx.match(/\b([01]?\d|2[0-3])[:.]([0-5]\d)\s*(?:uur|u\b)?/);
+  const time=tm?pad(+tm[1])+':'+tm[2]:'';
+  const key=d.iso+time;if(seen.has(key))continue;seen.add(key);
+  const c=ctx.toLowerCase();
+  const ti=/bezwaar/.test(c)?'آخر يوم للاعتراض':/afspraak|uitnodiging|gesprek|verwacht|spreekuur|onderzoek|bezoek|zitting/.test(c)?'موعد':/betal|vervaldatum|betaaldatum|inleveren|uiterlijk|uiterste|termijn/.test(c)?'آخر موعد':'موعد';
+  appts.push({id:uid(),date:d.iso,time,title:ti});if(appts.length>=5)break;}
+ const source=/mijnoverheid|mijn overheid|berichtenbox|digid/.test(low)?'mijn':null;
+ return{org,type,kind,title:title.slice(0,90),date,appts,source};}
+
+/* ---------- reminders ---------- */
+const OFFS=[2,1,0];
+const OFFLBL={2:'قبل يومين',1:'قبل يوم',0:'يوم الموعد'};
+function remId(aid,off){let h=0;for(const c of aid+':'+off)h=(h*31+c.charCodeAt(0))|0;return Math.abs(h)%2000000000+1;}
+function remTime(a,off){const [y,m,d]=a.date.split('-').map(Number);const [hh,mm]=(S.set.rt||'08:00').split(':').map(Number);
+ let at=new Date(y,m-1,d-off,hh,mm,0).getTime();
+ if(off===0&&a.time){const [ah,am]=a.time.split(':').map(Number);const ap=new Date(y,m-1,d,ah,am,0).getTime();if(ap<=at)at=ap-3600000;}
+ return at;}
+function remText(a,it,off){
+ const head=off===2?'لا تنسَ موعدك بعد يومين':off===1?'موعدك غداً':'موعدك اليوم'+(a.time?' الساعة '+a.time:'');
+ return{title:head,body:clean1(a.title+' · '+it.org+' · '+it.title)};}
+function scheduleItem(it){
+ for(const a of it.appts||[])for(const off of OFFS){
+  const id=remId(a.id,off),at=remTime(a,off);
+  if(at>Date.now()+1000){if(ANDROID){const r=remText(a,it,off);ANDROID.schedule(id,at,r.title,r.body);}}
+  else if(ANDROID)ANDROID.cancel(id);}}
+function cancelAppt(a){if(ANDROID)for(const off of OFFS)ANDROID.cancel(remId(a.id,off));}
+const scheduleAll=()=>S.items.forEach(scheduleItem);
+function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();[880,660,880].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;o.connect(g);g.connect(c.destination);const t=c.currentTime+i*.28;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.start(t);o.stop(t+.26);});}catch(e){}}
+function notify(title,body){toast(title+' — '+body);beep();
+ try{if('Notification' in window&&Notification.permission==='granted')new Notification(title,{body});}catch(e){}}
+function tickReminders(){ if(ANDROID)return;
+ const fired=JSON.parse(localStorage.getItem('mbg_fired')||'{}');let ch=false;
+ for(const it of S.items)for(const a of it.appts||[])for(const off of OFFS){
+  const id=remId(a.id,off),at=remTime(a,off);
+  if(at<=Date.now()&&Date.now()-at<12*3600e3&&!fired[id]){fired[id]=1;ch=true;const r=remText(a,it,off);notify(r.title,r.body);}}
+ if(ch)localStorage.setItem('mbg_fired',JSON.stringify(fired));}
+
+/* ---------- libs / OCR / PDF ---------- */
+const loaded={};
+function loadScript(u){return loaded[u]||(loaded[u]=new Promise((res,rej)=>{const s=document.createElement('script');s.src=u;s.onload=res;s.onerror=()=>{delete loaded[u];rej(new Error('load '+u));};document.head.appendChild(s);}));}
+const needTess=()=>loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+async function needPdf(){await loadScript('https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js');pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';}
+async function prep(blob){
+ const bmp=await createImageBitmap(blob,{imageOrientation:'from-image'});
+ const k=Math.min(1,2200/Math.max(bmp.width,bmp.height));
+ const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);
+ const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.25)';x.drawImage(bmp,0,0,c.width,c.height);return c;}
+async function ocrCanvases(cs,label){
+ await needTess();
+ const w=await Tesseract.createWorker(S.set.lang,1,{logger:m=>{if(m.status==='recognizing text')busy(label,m.progress);}});
+ let txt='';
+ try{for(const c of cs){const r=await w.recognize(c);txt+=r.data.text+'\n';}}finally{await w.terminate();}
+ return txt;}
+async function pdfText(buf,name){
+ await needPdf();
+ const doc=await pdfjsLib.getDocument({data:buf.slice(0)}).promise;
+ let txt='';const n=Math.min(doc.numPages,8);
+ for(let i=1;i<=n;i++){const pg=await doc.getPage(i);const c=await pg.getTextContent();txt+=c.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('')+'\n';}
+ if(txt.replace(/\s/g,'').length<60){
+  const cs=[];for(let i=1;i<=Math.min(doc.numPages,3);i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:2});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;cs.push(c);}
+  txt=await ocrCanvases(cs,name||'PDF');}
+ return txt;}
+async function renderPdfInto(box,blob){
+ try{await needPdf();const doc=await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;
+  for(let i=1;i<=Math.min(doc.numPages,10);i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:1.4});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;}}
+ catch(e){box.insertAdjacentHTML('beforeend','<div class="s">تعذّر عرض الـPDF الآن (يحتاج إنترنت أول مرة).</div>');}}
+
+/* ---------- processing ---------- */
+function busy(t,p){const b=$('#busy');b.hidden=false;$('#bt').textContent=t;$('#bp').style.width=Math.round((p||0)*100)+'%';}
+const unbusy=()=>{$('#busy').hidden=true;};
+function toast(m){const t=$('#toast');t.innerHTML='<div>'+esc(m)+'</div>';clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',4200);}
+async function processFiles(files,source){
+ files=[...files];if(!files.length)return;
+ let text='';const blobs=[],mimes=[],imgs=[];let warn='';
+ try{
+  busy('جارٍ التحضير…',0);
+  for(const f of files){
+   if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){blobs.push(f);mimes.push('application/pdf');
+    try{text+='\n'+await pdfText(await f.arrayBuffer(),f.name);}catch(e){warn='تعذّرت قراءة نص الـPDF (يحتاج إنترنت أول مرة).';}}
+   else if((f.type||'').startsWith('image/')){blobs.push(f);mimes.push(f.type);imgs.push(f);}}
+  if(imgs.length){try{const cs=[];for(const f of imgs)cs.push(await prep(f));text+='\n'+await ocrCanvases(cs,'قراءة الورقة…');}
+   catch(e){warn='تعذّرت قراءة النص (OCR) — يحتاج إنترنت أول مرة. سيُحفظ الملف بدون نص.';}}
+ }finally{unbusy();}
+ if(!blobs.length){toast('نوع الملف غير مدعوم');return;}
+ const a=analyze(text,files[0].name);
+ S.review={id:uid(),blobs,mimes,text:text.trim(),title:a.title,org:a.org,date:a.date,kind:a.kind,source:a.source||source,mailLink:'',appts:a.appts};
+ S.view='review';S.sel=null;render();if(warn)toast(warn);}
+
+/* ---------- camera ---------- */
+const Scan={stream:null,pages:[]};
+const updScan=()=>{$('#scn').textContent=Scan.pages.length+' صفحات';};
+async function openScan(){
+ Scan.pages=[];updScan();$('#scan').hidden=false;
+ try{Scan.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1440}},audio:false});
+  const v=$('#cam');v.srcObject=Scan.stream;await v.play();}
+ catch(e){closeScan();toast('تعذّر فتح الكاميرا — اختر صورة من المعرض');$('#fi').click();}}
+function closeScan(){if(Scan.stream)Scan.stream.getTracks().forEach(t=>t.stop());Scan.stream=null;$('#scan').hidden=true;}
+function snap(){const v=$('#cam');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
+ c.toBlob(b=>{Scan.pages.push(b);updScan();if(navigator.vibrate)navigator.vibrate(30);},'image/jpeg',.92);}
+async function doneScan(){if(!Scan.pages.length){closeScan();return;}
+ const fs_=Scan.pages.map((b,i)=>new File([b],'scan-'+(i+1)+'.jpg',{type:'image/jpeg'}));closeScan();await processFiles(fs_,'camera');}
+
+/* ---------- icons / helpers ---------- */
+const SVG=(p)=>'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
+const IC={env:SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),gov:SVG('<path d="M3 21h18"/><path d="M5 21V10M9 21V10M15 21V10M19 21V10"/><path d="M2 10l10-6 10 6z"/>'),cam:SVG('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),file:SVG('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'),dot:SVG('<circle cx="12" cy="12" r="4"/>')};
+const SRC={camera:['بريد ورقي',IC.cam],file:['ملف',IC.file],mijn:['Mijn Overheid',IC.gov],gmail:['Gmail',IC.env],email:['إيميل',IC.env],other:['أخرى',IC.dot]};
+const srcChip=it=>{const [l,i]=SRC[it.source]||SRC.other;return '<span class="chip '+(it.source==='mijn'||it.source==='gmail'?'ac':'')+'">'+i+'<span '+(it.source==='mijn'?'dir="ltr"':'')+'>'+l+'</span>'+(it.account?' · '+esc(it.account):'')+'</span>';};
+const years=()=>{const y=[...new Set(S.items.map(i=>i.year))].sort((a,b)=>b-a);const c=new Date().getFullYear();if(!y.includes(c))y.unshift(c);return y;};
+function upcoming(){const o=[];for(const it of S.items)for(const a of it.appts||[]){if(a.date>=today())o.push({a,it});}return o.sort((x,y)=>(x.a.date+x.a.time).localeCompare(y.a.date+y.a.time));}
+function pastAppts(){const o=[];for(const it of S.items)for(const a of it.appts||[]){if(a.date<today())o.push({a,it});}return o.sort((x,y)=>y.a.date.localeCompare(x.a.date));}
+const dayLbl=n=>n===0?'اليوم':n===1?'غداً':'بعد '+n+' يوماً';
+function itemRow(it){const nx=(it.appts||[]).filter(a=>a.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0];
+ return '<div class="row '+(S.sel===it.id?'on':'')+'" data-act="open" data-id="'+it.id+'"><div class="ico">'+((it.mimes||[])[0]==='application/pdf'?'PDF':'IMG')+'</div><div class="grow"><div class="t" dir="auto">'+esc(it.title)+'</div><div class="s">'+esc(it.org)+' · '+fd(it.date)+'</div></div><div class="col">'+srcChip(it)+(nx?'<span class="chip am">موعد '+fs(nx.date)+'</span>':'')+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'">'+(it.status==='paid'?'مدفوعة':'مستحقة')+'</span>':'')+'</div></div>';}
+function filt(){const q=norm(S.f.q);return S.items.filter(it=>(S.f.year==null||it.year===S.f.year)&&(!S.f.org||it.org===S.f.org)&&(!S.f.kind||it.kind===S.f.kind)&&(!q||norm([it.title,it.org,it.text,it.date].join(' ')).includes(q)));}
+
+/* ---------- views ---------- */
+const searchBox=()=>'<div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5F6B72" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" data-search placeholder="ابحث بالعربي أو الهولندي… مثال: toeslag، ضريبة" value="'+esc(S.f.q)+'"></div>';
+function vHome(){
+ const yr=S.f.year||years()[0];const nx=upcoming()[0];
+ const docs=S.items.filter(i=>i.year===yr&&i.kind==='doc');const g={};docs.forEach(i=>g[i.org]=(g[i.org]||0)+1);
+ const inv=S.items.filter(i=>i.kind==='invoice');const cos=new Set(inv.map(i=>i.org)).size;
+ let h='<h1>الأرشيف</h1>'+searchBox();
+ if(nx){const n=daysTo(nx.a.date);h+='<div class="alert"><b>موعد قريب: '+fs(nx.a.date)+(nx.a.time?' · '+nx.a.time:'')+' ('+dayLbl(n)+')</b>'+esc(nx.a.title)+' – <span dir="ltr">'+esc(nx.it.org)+'</span></div>';}
+ h+='<div class="chips">'+years().map(y=>'<span class="pill '+(y===yr?'on':'')+'" data-act="year" data-y="'+y+'">'+y+'</span>').join('')+'</div>';
+ if(!S.items.length)h+='<div class="empty"><p><b>الأرشيف فاضي</b></p><p>صوّر أول ورقة أو أضف ملف PDF، والبرنامج بيقرأها وبيصنّفها وبيكتشف المواعيد.</p><div class="rowbtn"><button class="btn pri" data-act="scan">مسح ورقة</button><button class="btn" data-act="pick">إضافة ملف</button></div></div>';
+ else{
+  h+='<h2>الجهات في '+yr+'</h2><div class="grid2">'+(Object.keys(g).sort().map(o=>'<div class="org" data-act="org" data-o="'+esc(o)+'" data-y="'+yr+'"><b>'+esc(o)+'</b><span class="s">'+g[o]+' ملف</span></div>').join('')||'<div class="s">لا ملفات في هذه السنة</div>')+'</div>';
+  h+='<h2>آخر ما أُضيف</h2>'+S.items.slice().sort((a,b)=>b.createdAt-a.createdAt).slice(0,5).map(itemRow).join('');
+  h+='<div class="row" style="background:var(--acb);border-color:#BFD8D5" data-act="nav" data-v="inv"><div class="grow"><b style="color:var(--ac2)">الفواتير</b></div><span class="s" style="color:var(--ac2)">'+inv.length+' فاتورة · '+cos+' شركات</span></div>';}
+ return h;}
+function vList(){
+ const crumb=[S.f.year,S.f.org,S.f.kind==='invoice'?'فواتير':null].filter(Boolean).join(' ‹ ')||'كل الملفات';
+ return '<h1>'+esc(crumb)+'</h1>'+searchBox()+'<div id="results">'+resultsHtml()+'</div>';}
+const resultsHtml=()=>{const r=filt();return r.length?r.map(itemRow).join(''):'<div class="empty">لا نتائج</div>';};
+function vInv(){
+ const inv=S.items.filter(i=>i.kind==='invoice');const g={};inv.forEach(i=>(g[i.org]=g[i.org]||[]).push(i));
+ let h='<h1>الفواتير</h1><div class="s">كل شركة في ملف لوحدها</div><div class="sp"></div>';
+ if(!inv.length)return h+'<div class="empty">ما في فواتير بعد. أي ورقة بيتعرف عليها البرنامج كفاتورة بتنضاف هون تلقائياً.</div>';
+ for(const co of Object.keys(g).sort()){const open=S.openCo===co;
+  h+='<div class="card" style="padding:0;overflow:hidden"><div class="row" style="margin:0;border:0;border-radius:0;'+(open?'background:var(--acb)':'')+'" data-act="co" data-co="'+esc(co)+'"><b class="grow" dir="ltr" style="text-align:right">'+esc(co)+'</b><span class="s">'+g[co].length+' فاتورة '+(open?'▾':'▸')+'</span></div>'+(open?'<div style="padding:8px">'+g[co].map(itemRow).join('')+'</div>':'')+'</div>';}
+ return h;}
+function vAppts(){
+ const up=upcoming(),past=pastAppts();
+ let h='<h1>المواعيد</h1><div class="s">تُضاف تلقائياً من أي ورقة فيها موعد</div><div class="sp"></div>';
+ if(!up.length)h+='<div class="empty">لا مواعيد قادمة</div>';
+ h+=up.map(({a,it})=>{const n=daysTo(a.date);
+  return '<div class="card" data-act="open" data-id="'+it.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin:6px 0">'+esc(a.title)+' · <span dir="ltr">'+esc(it.org)+'</span></div><div class="s" dir="auto">'+esc(it.title)+'</div><div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
+ if(past.length)h+='<h2>مواعيد منتهية</h2>'+past.slice(0,10).map(({a,it})=>'<div class="row" data-act="open" data-id="'+it.id+'"><div class="grow"><div class="t">'+fd(a.date)+' · '+esc(a.title)+'</div><div class="s" dir="auto">'+esc(it.org)+'</div></div></div>').join('');
+ return h;}
+function vSettings(){
+ const nOk=ANDROID?ANDROID.canNotify():('Notification' in window&&Notification.permission==='granted');
+ return '<h1>الإعدادات</h1>'
+ +'<div class="card"><b>التنبيهات</b><label class="l">وقت التنبيه (قبل يومين، قبل يوم، يوم الموعد)</label><input class="in" type="time" data-bind="set.rt" data-after="set" value="'+esc(S.set.rt)+'">'
+ +'<div class="s">حالة الإشعارات: '+(nOk?'مفعّلة':'غير مفعّلة')+'</div><div class="rowbtn"><button class="btn sm" data-act="perm">تفعيل الإشعارات</button><button class="btn sm" data-act="testNotif">تجربة الصوت</button></div>'
+ +(ANDROID?'<div class="rowbtn"><button class="btn sm" data-act="battery">استثناء من توفير البطارية</button></div><div class="s" style="margin-top:6px">مهم لوصول التنبيهات في وقتها على أندرويد.</div>':'<div class="s" style="margin-top:6px">على الكمبيوتر التنبيهات تعمل والبرنامج مفتوح أو مصغّر قرب الساعة.</div>')+'</div>'
+ +'<div class="card"><b>قراءة الأوراق (OCR)</b><label class="l">اللغات</label><select class="in" data-bind="set.lang" data-after="set"><option value="nld+eng" '+(S.set.lang==='nld+eng'?'selected':'')+'>هولندي + إنجليزي (أسرع)</option><option value="nld+eng+ara" '+(S.set.lang==='nld+eng+ara'?'selected':'')+'>هولندي + إنجليزي + عربي (أبطأ)</option></select><div class="s">القراءة تحتاج إنترنت أول مرة لتحميل ملفات اللغة.</div></div>'
+ +'<div class="card"><b>الحسابات (Gmail)</b><div class="s" style="margin-top:6px">ربط الإيميلات وسحب الرسائل الرسمية تلقائياً هو المرحلة الثانية. يحتاج إعداد إذن Google مرة وحدة.</div></div>'
+ +'<div class="card"><b>البيانات</b><div class="s">'+S.items.length+' عنصر محفوظ على هذا الجهاز فقط.</div>'+(ANDROID?'':'<div class="rowbtn"><button class="btn sm" data-act="export">نسخة احتياطية</button><button class="btn sm" data-act="import">استعادة</button></div>')+'</div>';}
+function vReview(){const R=S.review;
+ const path=R.kind==='invoice'?'فواتير ‹ '+R.org:(+R.date.slice(0,4)||'')+' ‹ '+R.org;
+ return '<h1>تمت قراءة الورقة</h1><div class="s">راجع الحقول وعدّل أي شي غلط قبل الحفظ</div><div class="sp"></div>'
+ +'<label class="l">العنوان</label><input class="in" dir="auto" data-bind="review.title" value="'+esc(R.title)+'">'
+ +'<label class="l">الجهة / الشركة (مكتشفة)</label><input class="in" dir="auto" list="orgs" data-bind="review.org" data-after="path" value="'+esc(R.org)+'"><datalist id="orgs">'+[...new Set([...ORGS.map(o=>o[1]),...S.items.map(i=>i.org)])].map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist>'
+ +'<div class="grid2"><div><label class="l">التاريخ</label><input class="in" type="date" data-bind="review.date" data-after="path" value="'+esc(R.date)+'"></div><div><label class="l">النوع</label><select class="in" data-bind="review.kind" data-after="path"><option value="doc" '+(R.kind==='doc'?'selected':'')+'>رسالة / ورقة رسمية</option><option value="invoice" '+(R.kind==='invoice'?'selected':'')+'>فاتورة</option></select></div></div>'
+ +'<label class="l">المصدر</label><select class="in" data-bind="review.source">'+Object.entries(SRC).map(([k,v])=>'<option value="'+k+'" '+(R.source===k?'selected':'')+'>'+v[0]+'</option>').join('')+'</select>'
+ +'<div class="alert" style="background:var(--acb);color:var(--ac2)" id="path">سيُحفظ في: الأرشيف ‹ '+esc(path)+'</div>'
+ +'<h2>المواعيد المكتشفة ('+R.appts.length+')</h2><div class="s">تُضاف للمواعيد تلقائياً مع تنبيه بصوت: قبل يومين، قبل يوم، ويوم الموعد.</div>'
+ +R.appts.map((a,i)=>'<div class="card"><div class="appt"><input class="in" type="date" data-bind="review.appts.'+i+'.date" value="'+a.date+'"><input class="in" type="time" data-bind="review.appts.'+i+'.time" value="'+a.time+'"><button class="x" data-act="rvDel" data-i="'+i+'" aria-label="حذف">×</button></div><input class="in" style="margin-top:6px" data-bind="review.appts.'+i+'.title" value="'+esc(a.title)+'"></div>').join('')
+ +'<button class="btn sm" data-act="rvAdd">+ إضافة موعد</button>'
+ +'<h2>النص المقروء</h2><textarea class="in" data-bind="review.text">'+esc(R.text)+'</textarea>'
+ +'<div class="rowbtn"><button class="btn pri" data-act="rvSave">حفظ في الأرشيف</button><button class="btn" data-act="rvCancel">إلغاء</button></div>';}
+function vDetail(it){
+ if(!it)return '<div class="empty">اختر ملفاً من القائمة</div>';
+ const id=it.id,mail=it.mailLink;
+ return '<div class="s">الأرشيف ‹ '+(it.kind==='invoice'?'فواتير':it.year)+' ‹ <span dir="ltr">'+esc(it.org)+'</span></div>'
+ +'<label class="l">العنوان</label><input class="in" dir="auto" data-ibind="title" data-id="'+id+'" value="'+esc(it.title)+'">'
+ +'<div class="grid2"><div><label class="l">الجهة / الشركة</label><input class="in" dir="auto" data-ibind="org" data-id="'+id+'" value="'+esc(it.org)+'"></div><div><label class="l">التاريخ</label><input class="in" type="date" data-ibind="date" data-id="'+id+'" value="'+esc(it.date)+'"></div></div>'
+ +'<div class="chips">'+srcChip(it)+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'" data-act="paid" data-id="'+id+'" style="cursor:pointer">'+(it.status==='paid'?'مدفوعة':'مستحقة')+' (اضغط للتبديل)</span>':'')+'</div>'
+ +'<div class="pv" id="pv"></div>'
+ +(it.appts&&it.appts.length?it.appts.map((a,i)=>'<div class="card"><div class="appt"><input class="in" type="date" data-ibind="appts.'+i+'.date" data-id="'+id+'" value="'+a.date+'"><input class="in" type="time" data-ibind="appts.'+i+'.time" data-id="'+id+'" value="'+a.time+'"><button class="x" data-act="apDel" data-id="'+id+'" data-i="'+i+'" aria-label="حذف">×</button></div><input class="in" style="margin-top:6px" data-ibind="appts.'+i+'.title" data-id="'+id+'" value="'+esc(a.title)+'"></div>').join(''):'')
+ +'<button class="btn sm" data-act="apAdd" data-id="'+id+'">+ إضافة موعد</button>'
+ +'<div class="mail"><div class="s">رابط الرسالة الأصلية (اختياري)</div><input class="in" dir="ltr" style="margin-top:6px" placeholder="https://mail.google.com/…" data-ibind="mailLink" data-id="'+id+'" value="'+esc(mail||'')+'">'+(mail?'<button class="btn sm" data-act="mail" data-id="'+id+'">فتح الرسالة ↗</button>':'')+'</div>'
+ +'<details><summary class="s">النص المقروء</summary><textarea class="in" data-ibind="text" data-id="'+id+'" style="margin-top:8px">'+esc(it.text||'')+'</textarea></details>'
+ +'<div class="rowbtn"><button class="btn warn" data-act="del" data-id="'+id+'">حذف</button></div>';}
+
+/* ---------- render ---------- */
+const wide=()=>innerWidth>=980;
+function side(){
+ const ys=years();
+ return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><b style="font-size:18px">أرشيف الجهات الرسمية</b></div>'
+ +'<button class="btn pri" style="width:100%;margin-bottom:8px" data-act="scan">+ مسح ورقة</button><button class="btn" style="width:100%" data-act="pick">إضافة ملف</button>'
+ +'<div class="sp"></div><div class="side-i '+(S.view==='home'?'on':'')+'" data-act="nav" data-v="home"><span>الرئيسية</span></div>'
+ +'<div class="side-i '+(S.view==='list'&&!S.f.year&&!S.f.org&&!S.f.kind?'on':'')+'" data-act="all"><span>كل الملفات</span><span class="mu">'+S.items.length+'</span></div>'
+ +'<div class="side-i '+(S.view==='appts'?'on':'')+'" style="color:var(--am)" data-act="nav" data-v="appts"><span>المواعيد القادمة</span><span>'+upcoming().length+'</span></div>'
+ +'<div class="side-i '+(S.view==='inv'?'on':'')+'" data-act="nav" data-v="inv"><span>الفواتير</span><span class="mu">'+S.items.filter(i=>i.kind==='invoice').length+'</span></div>'
+ +'<div class="side-i '+(S.view==='set'?'on':'')+'" data-act="nav" data-v="set"><span>الإعدادات</span></div>'
+ +'<div class="side-h">السنوات</div>'
+ +ys.map(y=>{const its=S.items.filter(i=>i.year===y&&i.kind==='doc');const g={};its.forEach(i=>g[i.org]=(g[i.org]||0)+1);const open=S.openYears[y]!==false&&(S.openYears[y]||y===ys[0]);
+  return '<div class="side-i" style="font-weight:700" data-act="yr" data-y="'+y+'"><span>'+(open?'▾ ':'▸ ')+y+'</span><span class="mu" style="font-weight:400">'+its.length+'</span></div>'+(open?Object.keys(g).sort().map(o=>'<div class="side-i sub '+(S.f.org===o&&S.f.year===y&&S.view==='list'?'on':'')+'" data-act="org" data-o="'+esc(o)+'" data-y="'+y+'"><span dir="ltr">'+esc(o)+'</span><span class="mu">'+g[o]+'</span></div>').join(''):'');}).join('');}
+function navBar(){const b=(v,l)=>'<button class="'+(S.view===v?'on':'')+'" data-act="nav" data-v="'+v+'">'+l+'</button>';
+ return '<div class="nav">'+b('home','الرئيسية')+b('inv','الفواتير')+'<button class="fab" data-act="scan">مسح<br>ورقة</button>'+b('appts','المواعيد')+b('set','الإعدادات')+'</div>';}
+function mainHtml(){switch(S.view){case 'list':return vList();case 'inv':return vInv();case 'appts':return vAppts();case 'set':return vSettings();case 'review':return vReview();default:return vHome();}}
+function render(){
+ const app=$('#app');const it=S.items.find(i=>i.id===S.sel);
+ if(S.view==='review'){app.innerHTML='<div class="page">'+vReview()+'</div>';window.scrollTo(0,0);return;}
+ if(wide()){app.innerHTML='<div class="shell"><aside>'+side()+'</aside><main>'+mainHtml()+'</main><section class="detail">'+vDetail(it)+'</section></div>';}
+ else if(it){app.innerHTML='<div class="page"><button class="btn sm" data-act="back">‹ رجوع</button><div class="sp"></div>'+vDetail(it)+'</div>';}
+ else app.innerHTML='<div class="page">'+mainHtml()+'</div>'+navBar();
+ if(it)fillPreview(it);}
+async function fillPreview(it){
+ const box=$('#pv');if(!box)return;box.innerHTML='';
+ for(let i=0;i<(it.nb||1);i++){const b=await getBlob(it.id+':'+i);if(!b||!$('#pv')||S.sel!==it.id)return;
+  if((it.mimes||[])[i]==='application/pdf')await renderPdfInto(box,b);
+  else{const im=new Image();im.src=URL.createObjectURL(b);im.alt='';box.appendChild(im);}}}
+
+/* ---------- actions ---------- */
+function itemEdit(id,path,val){const it=S.items.find(i=>i.id===id);if(!it)return;setPath(it,path,val);
+ if(path==='date'){it.year=+val.slice(0,4)||it.year;sortItems();}
+ putItem(it);scheduleItem(it);render();}
+function setPath(o,p,v){const k=p.split('.');while(k.length>1)o=o[k.shift()];o[k[0]]=v;}
+function ask(msg,ok){return new Promise(res=>{const m=$('#modal');m.hidden=false;m.innerHTML='<div class="box"><p>'+esc(msg)+'</p><div class="rw"><button class="btn warn" data-m="1">'+(ok||'حذف')+'</button><button class="btn" data-m="0">إلغاء</button></div></div>';m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;m.hidden=true;res(b.dataset.m==='1');};});}
+const AFTER={set(){saveSet();scheduleAll();},path(){const R=S.review;const p=R.kind==='invoice'?'فواتير ‹ '+R.org:(+R.date.slice(0,4)||'')+' ‹ '+R.org;$('#path').textContent='سيُحفظ في: الأرشيف ‹ '+p;}};
+const acts={
+ nav(d){S.view=d.v;S.sel=null;if(d.v==='home'){S.f={year:null,org:null,kind:null,q:''};}render();},
+ back(){S.sel=null;render();},
+ all(){S.f={year:null,org:null,kind:null,q:''};S.view='list';S.sel=null;render();},
+ year(d){S.f.year=+d.y;render();},
+ yr(d){const y=+d.y;S.openYears[y]=!(S.openYears[y]!==false&&(S.openYears[y]||y===years()[0]));S.f={year:y,org:null,kind:null,q:''};S.view='list';render();},
+ org(d){S.f={year:+d.y,org:d.o,kind:null,q:''};S.view='list';S.sel=null;render();},
+ co(d){S.openCo=S.openCo===d.co?null:d.co;render();},
+ open(d){S.sel=d.id;render();},
+ scan(){openScan();},snap,scanDone:doneScan,scanClose:closeScan,
+ scanGallery(){closeScan();$('#fi').click();},
+ pick(){$('#fi').click();},
+ rvAdd(){S.review.appts.push({id:uid(),date:today(),time:'',title:'موعد'});render();},
+ rvDel(d){S.review.appts.splice(+d.i,1);render();},
+ rvCancel(){S.review=null;S.view='home';render();},
+ async rvSave(){const R=S.review;const org=clean1(R.org)||'غير مصنّف';
+  const it={id:R.id,title:clean1(R.title)||'ورقة',org,date:R.date||today(),year:+(R.date||today()).slice(0,4),kind:R.kind,source:R.source,status:R.kind==='invoice'?'due':'',mailLink:R.mailLink||'',text:R.text,mimes:R.mimes,nb:R.blobs.length,appts:R.appts.filter(a=>a.date),account:'',createdAt:Date.now()};
+  try{for(let i=0;i<R.blobs.length;i++)await putBlob(R.id+':'+i,R.blobs[i]);await putItem(it);}catch(e){toast('تعذّر الحفظ: '+e.message);return;}
+  S.items.push(it);sortItems();scheduleItem(it);S.review=null;S.sel=it.id;S.view=it.kind==='invoice'?'inv':'home';if(it.kind==='invoice')S.openCo=it.org;
+  render();toast('تم الحفظ'+(it.appts.length?' وأُضيف '+it.appts.length+' موعد مع التنبيهات':''));},
+ paid(d){const it=S.items.find(i=>i.id===d.id);it.status=it.status==='paid'?'due':'paid';putItem(it);render();},
+ async del(d){if(!await ask('حذف هذا الملف نهائياً من الأرشيف؟'))return;const it=S.items.find(i=>i.id===d.id);(it.appts||[]).forEach(cancelAppt);
+  for(let i=0;i<(it.nb||1);i++)await delBlob(it.id+':'+i);await delItem(it.id);S.items=S.items.filter(i=>i.id!==it.id);S.sel=null;render();toast('تم الحذف');},
+ apAdd(d){const it=S.items.find(i=>i.id===d.id);(it.appts=it.appts||[]).push({id:uid(),date:today(),time:'',title:'موعد'});putItem(it);scheduleItem(it);render();},
+ apDel(d){const it=S.items.find(i=>i.id===d.id);cancelAppt(it.appts[+d.i]);it.appts.splice(+d.i,1);putItem(it);render();},
+ mail(d){const it=S.items.find(i=>i.id===d.id);if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(it.mailLink);else window.open(it.mailLink,'_blank');},
+ perm(){if(ANDROID)ANDROID.askNotif();else if('Notification' in window)Notification.requestPermission().then(render);setTimeout(render,1500);},
+ testNotif(){if(ANDROID)ANDROID.testNotify('لا تنسَ موعدك بعد يومين','دعوة لمقابلة · Gemeente Almere');else notify('لا تنسَ موعدك بعد يومين','دعوة لمقابلة · Gemeente Almere');},
+ battery(){ANDROID.battery();},
+ async export(){const out=[];for(const it of S.items){const bl=[];for(let i=0;i<(it.nb||1);i++){const b=await getBlob(it.id+':'+i);bl.push(b?await new Promise(r=>{const f=new FileReader();f.onload=()=>r(f.result);f.readAsDataURL(b);}):null);}out.push({it,bl});}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(out)],{type:'application/json'}));a.download='archive-backup-'+today()+'.json';a.click();},
+ import(){const i=document.createElement('input');i.type='file';i.accept='application/json';i.onchange=async()=>{try{const arr=JSON.parse(await i.files[0].text());for(const {it,bl} of arr){for(let k=0;k<bl.length;k++)if(bl[k])await putBlob(it.id+':'+k,await (await fetch(bl[k])).blob());await putItem(it);}await loadAll();scheduleAll();render();toast('تمت الاستعادة');}catch(e){toast('ملف غير صالح');}};i.click();}
+};
+document.addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el)return;const f=acts[el.dataset.act];if(f)f(el.dataset,el,e);});
+document.addEventListener('input',e=>{const t=e.target;
+ if(t.dataset.bind)setPath(S,t.dataset.bind,t.value);
+ if(t.hasAttribute('data-search')){S.f.q=t.value;if(S.view!=='list'){S.view='list';S.sel=null;render();const q=$('#q');q.focus();q.setSelectionRange(q.value.length,q.value.length);}else{$('#results').innerHTML=resultsHtml();}}});
+document.addEventListener('change',e=>{const t=e.target;
+ if(t.dataset.bind&&t.dataset.after&&AFTER[t.dataset.after])AFTER[t.dataset.after](t);
+ if(t.dataset.ibind)itemEdit(t.dataset.id,t.dataset.ibind,t.value);
+ if(t.id==='fi'){processFiles(t.files,'file');t.value='';}});
+window.addEventListener('resize',()=>{if(!S.review)render();});
+window.__back=()=>{if(!$('#modal').hidden){$('#modal').hidden=true;return true;}if(!$('#scan').hidden){closeScan();return true;}
+ if(S.review){S.review=null;S.view='home';render();return true;}if(S.sel&&!wide()){S.sel=null;render();return true;}if(S.view!=='home'){S.view='home';render();return true;}return false;};
+
+/* ---------- start ---------- */
+(async function(){
+ try{await openDB();await loadAll();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){toast('تعذّر فتح التخزين: '+e.message);}
+ render();scheduleAll();tickReminders();setInterval(tickReminders,30000);
+ window.__test={S,analyze,parseDates,remTime,remId,processFiles};
+})();
+</script>
+</body>
+</html>

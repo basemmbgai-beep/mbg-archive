@@ -1,0 +1,32 @@
+{
+  "name": "mbg-archive",
+  "version": "1.0.0",
+  "description": "أرشيف الجهات الرسمية",
+  "author": "MBG",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "^35.0.0",
+    "electron-builder": "^24.13.3"
+  },
+  "build": {
+    "appId": "com.mbg.archive",
+    "productName": "MBG Archive",
+    "files": ["main.js", "index.html", "build/icon.png", "build/icon.ico", "package.json"],
+    "win": { "target": "nsis", "icon": "build/icon.ico" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "أرشيف MBG",
+      "runAfterFinish": true,
+      "artifactName": "MBG-Archive-Setup.exe",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

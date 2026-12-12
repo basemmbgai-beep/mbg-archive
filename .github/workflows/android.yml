@@ -1,0 +1,42 @@
+name: Build APK
+on:
+  push:
+    branches: [main]
+    paths: ['index.html', 'android/**', '.github/workflows/android.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: '8.7' }
+      - name: Copy app page into assets
+        run: cp index.html android/app/src/main/assets/index.html
+      - name: Build release APK
+        run: |
+          set +e
+          gradle -p android assembleRelease --stacktrace -Pvcode=${{ github.run_number }} 2>&1 | tee build.log
+          exit ${PIPESTATUS[0]}
+      - name: Save error log on failure
+        if: failure()
+        run: |
+          tail -n 150 "$GITHUB_WORKSPACE/build.log" > /tmp/build-tail.txt
+          git config user.name github-actions; git config user.email actions@github.com
+          git checkout --orphan buildlog
+          git rm -rf . -q || true
+          cp /tmp/build-tail.txt build-tail.txt
+          git add build-tail.txt && git commit -qm "build log" && git push -f origin buildlog
+      - name: Rename
+        run: cp android/app/build/outputs/apk/release/app-release.apk mbg-archive.apk
+      - name: Publish to release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: apk
+          name: APK v${{ github.run_number }}
+          make_latest: true
+          files: mbg-archive.apk

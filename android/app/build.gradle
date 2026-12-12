@@ -1,0 +1,32 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'com.mbg.archive'
+    compileSdk 34
+    defaultConfig {
+        applicationId 'com.mbg.archive'
+        minSdk 24
+        targetSdk 34
+        versionCode = Integer.parseInt((project.findProperty('vcode') ?: '1').toString())
+        versionName = "1." + (project.findProperty('vcode') ?: '0')
+    }
+    signingConfigs {
+        // مفتاح ثابت حتى تبقى توقيعات كل النسخ نفسها (تطبيق شخصي)
+        main {
+            storeFile file('../archive.keystore')
+            storePassword 'mbgarchive'
+            keyAlias 'archive'
+            keyPassword 'mbgarchive'
+        }
+    }
+    buildTypes {
+        release { signingConfig signingConfigs.main; minifyEnabled false }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+}
