@@ -158,6 +158,17 @@ function findAmount(low){
  if(!all.length)return '';
  const num=v=>parseFloat(v.replace(/\./g,'').replace(',','.'));
  return all.sort((a,b)=>num(b)-num(a))[0];}
+const WHAT=[[/zorgverzekering|zorgpolis/,'فاتورة/بوليصة التأمين الصحي'],[/waterschap|waterschapsbelasting|zuiveringsheffing|watersysteemheffing|waterleiding|drinkwater/,'ضريبة/رسوم المياه'],[/afvalstoffenheffing|rioolheffing|onroerendezaakbelasting|\bozb\b|gemeentelijke belasting|gemeentebelasting/,'ضريبة البلدية (نفايات/مجاري/عقارات)'],[/inkomstenbelasting|aanslag.*belastingdienst|belastingaangifte|definitieve aanslag/,'ضريبة الدخل السنوية'],[/motorrijtuigenbelasting|wegenbelasting/,'ضريبة المركبات (ضريبة الطريق)'],[/btw-aangifte|omzetbelasting/,'ضريبة القيمة المضافة'],[/arbeidsovereenkomst|arbeidscontract|dienstverband/,'عقد عمل'],[/huurovereenkomst|huurcontract|huurverhoging|\bhuur\b/,'عقد/رسالة إيجار سكن'],[/jaaropgave/,'بيان الدخل السنوي'],[/loonstrook|salarisstrook/,'كشف راتب'],[/zorgtoeslag|huurtoeslag|kindgebonden budget|toeslag/,'إعانة حكومية (Toeslagen)'],[/boete|verkeersovertreding|cjib/,'مخالفة/غرامة'],[/aanmaning|betalingsachterstand|incasso/,'إنذار بالدفع'],[/bezwaar/,'اعتراض/مهلة اعتراض'],[/autoverzekering|inboedelverzekering|aansprakelijkheidsverzekering|polis|verzekering/,'بوليصة/فاتورة تأمين'],[/lidmaatschap/,'اشتراك عضوية'],[/abonnement/,'اشتراك'],[/energie|elektriciteit|\bstroom\b|\bgas\b|jaarnota|termijnbedrag/,'فاتورة طاقة (كهرباء/غاز)'],[/internet|mobiel|telefoon|glasvezel/,'فاتورة اتصالات/إنترنت'],[/overeenkomst|contract/,'عقد/اتفاقية'],[/uitnodiging|afspraak|oproep/,'دعوة/موعد'],[/factuur|rekening|nota\b/,'فاتورة']];
+function explainDoc(text,org,kind,date,appts){
+ const low=(text||'').toLowerCase();
+ const w=(WHAT.find(([re])=>re.test(low))||[])[1]||(kind==='invoice'?'فاتورة':'رسالة رسمية');
+ const ym=[...low.matchAll(/(?:jaar|over|voor|periode|belastingjaar|t\/m)[^\d]{0,20}(20\d\d)/g)].map(m=>m[1]);
+ const yr=ym.length?ym[0]:(date||'').slice(0,4);
+ const amt=(kind==='invoice'||/aanmaning|aanslag|herinnering|toeslag/.test(low))?findAmount(low):'';
+ let t=w+' – '+(org&&org!=='غير مصنّف'?'الجهة: '+org+' – ':'')+(yr?'لسنة '+yr:'');
+ if(amt)t+=' – المبلغ المطلوب: '+amt+' يورو';
+ const ap=(appts||[]).find(a=>a.date);if(ap)t+=' – '+(ap.title||'موعد')+': '+ap.date;
+ return t.replace(/ – $/,'');}
 function suggestName(text,org,kind,date){
  const low=(text||'').toLowerCase();
  const ty=(TYPES.find(([re])=>re.test(low))||[])[1]||(kind==='invoice'?'فاتورة':'رسالة');
@@ -316,7 +327,7 @@ async function ensureText(it){
 function copyText(t){try{navigator.clipboard.writeText(t).then(()=>toast('تم النسخ'),()=>fb());}catch(e){fb();}
  function fb(){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('تم النسخ');}catch(e){}a.remove();}}
 function trBlock(it){
- let h='<div class="rowbtn"><button class="btn pri" data-act="translate" data-id="'+it.id+'">'+(it.trans?'إعادة ترجمة الملف':'ترجمة الملف للعربي')+'</button></div>';
+ let h=(it.text?'<div class="card" dir="rtl" style="background:var(--ac2,#e6f2ee);margin-bottom:8px"><div class="s">ما هو هذا الملف؟</div><b style="font-size:16px;line-height:1.7">'+esc(explainDoc(it.text,it.org,it.kind,it.date,it.appts))+'</b></div>':'')+'<div class="rowbtn"><button class="btn pri" data-act="translate" data-id="'+it.id+'">'+(it.trans?'إعادة ترجمة الملف':'ترجمة الملف للعربي')+'</button></div>';
  if(it.trans)h+='<h2>نص الرسالة بالعربي</h2><div class="card" dir="rtl" style="white-space:pre-wrap;line-height:1.9;font-size:16px">'+esc(it.trans)+'</div><div class="rowbtn" style="margin-top:0"><button class="btn sm" data-act="copyTr" data-id="'+it.id+'">نسخ الترجمة</button></div>';
  return h;}
 
@@ -647,7 +658,7 @@ window.__back=()=>{if(!$('#modal').hidden){$('#modal').hidden=true;return true;}
 (async function(){
  try{await openDB();await loadAll();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){toast('تعذّر فتح التخزين: '+e.message);}
  render();scheduleAll();tickReminders();setInterval(tickReminders,30000);
- window.__test={S,analyze,parseDates,remTime,remId,processFiles,scanPage,buildPdf,cvBlob};
+ window.__test={explainDoc,S,analyze,parseDates,remTime,remId,processFiles,scanPage,buildPdf,cvBlob};
 })();
 </script>
 </body>
