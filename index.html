@@ -344,7 +344,7 @@ document.addEventListener('visibilitychange',async()=>{if(document.hidden){hideA
 const vLaunch=()=>{const up=upcoming();const sm=(a,ic,t,sub,cls)=>'<button class="sbtn '+(cls||'')+'" data-act="'+a+'"><span class="si">'+ic+'</span><b>'+t+'</b><small>'+sub+'</small></button>';
  return '<div class="launch2"><div class="srow"><div class="sbtn logo"><img src="'+LOGO+'" alt=""></div>'
  +sm('goFiles','📁','ملفاتي','🔒')+sm('goAppts','📅','مواعيدي',up.length+'')
- +sm('goFavs','⭐','المفضلة',metaOf('place').length+'')+sm('goMgmt','📊','إدارة','📍')
+ +sm('goFavs','⭐','المفضلة',metaOf('place').length+'')+sm('goMgmt','📊','إدارة','📍')+sm('goSet','⚙️','الإعدادات','🔒')
  +'</div>'
  +'<h2 style="margin:18px 0 8px">المواعيد القادمة</h2>'
  +(up.length?up.slice(0,6).map(({a,it})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin-top:4px" dir="auto">'+esc(a.title||'موعد')+(a.place?' · '+esc(a.place.split('،')[0]):'')+'</div></div>';}).join(''):'<div class="empty">لا توجد مواعيد قادمة</div>')
@@ -1102,6 +1102,7 @@ const acts={
  async mgDelEv(d){await delMeta(d.id);S.meta=S.meta.filter(x=>x.id!==d.id);render();},
  mgAddVisit(d){logVisit(d.k,d.l,'visit');render();toast('تم تسجيل زيارة');},
  async goFiles(){if(!await gate('files'))return;S.filesOK=true;S.f={year:null,org:null,kind:null,q:''};S.view='home';S.sel=null;render();},
+ async goSet(){if(!S.filesOK){if(!await gate('files'))return;S.filesOK=true;}S.view='set';S.sel=null;render();},
  goAppts(){S.view='appts';S.sel=null;render();},
  async open(d){if(!wide()&&!S.filesOK){if(!await gate('files'))return;S.filesOK=true;}const it=S.items.find(i=>i.id===d.id);if(lockedNow(it)){const pw=await askPass('هذا الملف مقفل بكلمة سر');if(!pw)return;if(!await chkLock(it.lock,pw)){toast('كلمة السر غير صحيحة');return;}S.unl.add(it.id);}S.sel=d.id;render();},
  scan(){S.addTo=null;openScan();},addCam(d){S.addTo=d.id;openScan();},addFile(d){S.addTo=d.id;$('#fi').click();},snap,scanUndo:undoScan,scanDone:doneScan,scanClose:closeScan,
