@@ -639,6 +639,8 @@ S.set.places=S.set.places||[];
 const plKey=t=>nzs(t).replace(/\s+/g,' ').trim();
 (function seedPlaces(){if(S.set.seed1)return;const L='Hospitaalweg 1, 1315 RA Almere';const ks=['مستشفى الميرا','مستشفى المير','مستشفى الميرة','ziekenhuis almere','flevoziekenhuis','flevoziekenhuis almere','almere ziekenhuis','almere hospital','hospitaal almere'].map(plKey).filter(Boolean);
  const p=S.set.places.find(x=>ks.some(k=>x.keys.includes(k)));if(p){p.keys=[...new Set(p.keys.concat(ks))];}else S.set.places.push({keys:ks,label:L,dept:''});S.set.seed1=1;saveSet();})();
+(function seedPlaces2(){if(S.set.seed2)return;const L='Lavendelplantsoen 68, 1313 GA Almere';const ks=['de boog','huisartsenpraktijk de boog','gezondheidscentrum de boog','huisarts de boog','مستوصف de boog','مستوصف دي بوخ','مستوصف دي بوغ','مستوصف البوغ','مستوصف البوخ','دي بوخ','دي بوغ','عيادة de boog','عيادة دي بوخ'].map(plKey).filter(Boolean);
+ const p=S.set.places.find(x=>ks.some(k=>x.keys.includes(k)));if(p){p.keys=[...new Set(p.keys.concat(ks))];}else S.set.places.push({keys:ks,label:L,dept:''});S.set.seed2=1;saveSet();})();
 function findPlace(t){const k=plKey(t);if(!k)return null;return S.set.places.find(p=>p.keys.includes(k))||null;}
 function rememberPlace(typed,label,dept){if(!label)return;const ks=[...new Set([plKey(typed),plKey(label)].filter(Boolean))];
  let p=S.set.places.find(x=>ks.some(k=>x.keys.includes(k)));
