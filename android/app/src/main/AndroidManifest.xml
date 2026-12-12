@@ -13,7 +13,6 @@
     <uses-feature android:name="android.hardware.camera" android:required="false"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-permission android:name="android.permission.READ_CALENDAR"/>
-    <uses-permission android:name="android.permission.READ_SMS"/>
     <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
     <application
         android:label="أرشيف الجهات الرسمية"

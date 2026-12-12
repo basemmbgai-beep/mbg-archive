@@ -117,7 +117,7 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 'use strict';
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const VERSION='1.02';
+const VERSION='1.03';
 const ANDROID=(typeof Android!=='undefined'&&Android&&typeof Android.schedule==='function')?Android:null;
 const pad=n=>String(n).padStart(2,'0');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -905,7 +905,7 @@ window.__scan=async(kind,json)=>{unbusy();if(json==='DENIED'){toast('لم تُم
  else{for(const m of arr)for(const c of apptsFromText(m.body,'رسالة من '+(m.from||'')))cands.push(Object.assign(c,{srcKey:String(m.date)}));}
  await handleCands(cands,kind);};
 function scanMenu(){const m=$('#modal');m.hidden=false;
- m.innerHTML='<div class="box"><p><b>ابحث عن مواعيد في…</b></p><div class="rw" style="flex-direction:column;align-items:stretch;gap:8px"><button class="btn" data-m="cal">📅 تقويم الهاتف (يشمل Google Calendar)</button><button class="btn" data-m="sms">💬 الرسائل النصية SMS (آخر 90 يوم)</button><button class="btn" data-m="txt">📋 لصق نص (واتساب، إيميل، أي رسالة)</button><button class="btn" data-m="x">إغلاق</button></div><div class="s" style="margin-top:8px">الواضح يُضاف مباشرة، وأي موعد فيه نقص أو شك أسألك عنه. المكرر يُتجاهل.</div></div>';
+ m.innerHTML='<div class="box"><p><b>ابحث عن مواعيد في…</b></p><div class="rw" style="flex-direction:column;align-items:stretch;gap:8px"><button class="btn" data-m="cal">📅 تقويم الهاتف (يشمل Google Calendar)</button><button class="btn" data-m="txt">📋 لصق نص (SMS، واتساب، إيميل، أي رسالة)</button><button class="btn" data-m="x">إغلاق</button></div><div class="s" style="margin-top:8px">الواضح يُضاف مباشرة، وأي موعد فيه نقص أو شك أسألك عنه. المكرر يُتجاهل.</div></div>';
  m.onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;m.hidden=true;
   if(k==='cal'||k==='sms'){if(ANDROID&&ANDROID.scanPhone){busy('جاري القراءة…',.3);ANDROID.scanPhone(k);}else toast('هذه الميزة تعمل في تطبيق الأندرويد فقط، استعمل «لصق نص»');}
   else if(k==='txt'){const r=await askText('الصق هنا نص الرسالة أو المحادثة (واتساب / إيميل)');if(r)await handleCands(apptsFromText(r,'نص ملصوق'),'txt');}};}
