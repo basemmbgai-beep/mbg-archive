@@ -307,8 +307,8 @@ function exitApp(){const el=$('#lockscr');el.hidden=false;el.innerHTML='<div cla
  if(ANDROID&&ANDROID.exitApp)ANDROID.exitApp();else{try{window.close();}catch(e){}}}
 function gate(kind){return new Promise(async res=>{
  await ensurePw();const el=$('#lockscr');el.hidden=false;
- const len=S.set.pin.len||6;let buf='',open=false,err=false,fails=0,dead=false,chk=false;
- const canB=()=>!!(S.set.bio&&ANDROID&&ANDROID.canBio&&ANDROID.canBio());
+ const lk=(kind==='files'&&S.set.pinF)?S.set.pinF:S.set.pin;const len=lk.len||6;let buf='',open=false,err=false,fails=0,dead=false,chk=false;
+ const canB=()=>!!((kind==='files'?S.set.bioF:S.set.bio)&&ANDROID&&ANDROID.canBio&&ANDROID.canBio());
  const done=ok=>{GW.bio=null;el.hidden=true;el.innerHTML='';res(ok);};
  const draw=()=>{el.innerHTML='<div class="lk"><div class="lkt">'+(kind==='files'?'ملفاتي':'أرشيف الجهات الرسمية')+'</div><div class="lks">سجّل الدخول</div>'
   +'<div class="fld"><span>الاسم</span><b dir="ltr">MBG</b></div>'
@@ -322,7 +322,7 @@ function gate(kind){return new Promise(async res=>{
   if(k==='cancel'){done(false);return;}
   if(k==='bio'){GW.bio=ok=>{if(ok)done(true);};tryBio();return;}
   err=false;if(k==='del')buf=buf.slice(0,-1);else if(buf.length<len)buf+=k;draw();
-  if(buf.length===len){chk=true;const ok=await chkLock(S.set.pin,buf);buf='';chk=false;
+  if(buf.length===len){chk=true;const ok=await chkLock(lk,buf);buf='';chk=false;
    if(ok)done(true);else{err=true;fails++;if(navigator.vibrate)navigator.vibrate(120);draw();if(fails>=3){dead=true;setTimeout(exitApp,700);}}}};
  draw();
  if(canB())setTimeout(()=>{GW.bio=ok=>{if(ok)done(true);};tryBio();},300);});}
@@ -628,7 +628,9 @@ function vSettings(){
  +'<div class="card"><b>قراءة الأوراق (OCR)</b><label class="l">اللغات</label><select class="in" data-bind="set.lang" data-after="set"><option value="nld+eng" '+(S.set.lang==='nld+eng'?'selected':'')+'>هولندي + إنجليزي (أسرع)</option><option value="nld+eng+ara" '+(S.set.lang==='nld+eng+ara'?'selected':'')+'>هولندي + إنجليزي + عربي (أبطأ)</option></select><div class="s">القراءة تحتاج إنترنت أول مرة لتحميل ملفات اللغة.</div></div>'
  +'<div class="card"><b>الحسابات (Gmail)</b><div class="s" style="margin-top:6px">ربط الإيميلات وسحب الرسائل الرسمية تلقائياً هو المرحلة الثانية. يحتاج إعداد إذن Google مرة وحدة.</div></div>'
  +'<div class="card"><b>فهرسة النصوص للبحث</b><div class="s">'+S.items.filter(i=>!(i.text||'').trim()).length+' ملف بلا نص مقروء. اضغط لقراءة نصوص الصور وملفات PDF الممسوحة وحفظها للبحث.</div><div class="rowbtn"><button class="btn" data-act="reindex">فهرسة الملفات الآن</button></div></div>'
- +'<div class="card"><b>تسجيل الدخول</b><div class="s">الاسم: MBG — كلمة السر الافتراضية 123456 (غيّرها من هنا). تُطلب عند فتح البرنامج وعند الدخول إلى «ملفاتي».</div><div class="rowbtn"><button class="btn pri" data-act="setPin">تغيير كلمة السر</button>'+(ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button class="btn" data-act="bioToggle">'+(S.set.bio?'☝ إلغاء البصمة':'☝ تفعيل البصمة')+'</button>':'')+'</div></div>'
+ +'<div class="card"><b>تسجيل الدخول</b><div class="s">الاسم: MBG. كلمة السر الافتراضية 123456.</div>'
+ +'<div style="margin-top:10px"><b class="s">كلمة سر البرنامج (عند فتح البرنامج)</b><div class="rowbtn" style="margin-top:4px"><button class="btn pri" data-act="setPin" data-w="p">تغيير</button>'+(ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button class="btn" data-act="bioToggle" data-w="p">'+(S.set.bio?'☝ إلغاء البصمة':'☝ تفعيل البصمة')+'</button>':'')+'</div></div>'
+ +'<div style="margin-top:10px"><b class="s">كلمة سر «ملفاتي» ('+(S.set.pinF?'مختلفة عن كلمة البرنامج':'نفس كلمة البرنامج')+')</b><div class="rowbtn" style="margin-top:4px"><button class="btn pri" data-act="setPin" data-w="f">'+(S.set.pinF?'تغيير':'تعيين كلمة سر مختلفة')+'</button>'+(S.set.pinF?'<button class="btn" data-act="sameF">استخدام نفس كلمة البرنامج</button>':'')+(ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button class="btn" data-act="bioToggle" data-w="f">'+(S.set.bioF?'☝ إلغاء البصمة':'☝ تفعيل البصمة')+'</button>':'')+'</div></div></div>'
  +'<div class="card"><b>الأمان: مجلدات مخفية وملفات مقفلة</b><div class="s">افتح أي ملف ← «إخفاء المجلد بكلمة سر» أو «قفل الملف بكلمة سر».</div><div class="rowbtn"><button class="btn" data-act="openHidden">فتح المجلدات المخفية</button><button class="btn" data-act="relockAll">إعادة الإخفاء والقفل الآن</button></div>'+Object.keys(S.set.hid).filter(o=>S.unl.has('o:'+o)).map(o=>'<div class="s" style="margin-top:6px">مفتوح مؤقتاً: <b>'+esc(o)+'</b> <button class="btn sm" data-act="unhideFolder" data-o="'+esc(o)+'">إلغاء الإخفاء نهائياً</button></div>').join('')+'</div>'
  +'<div class="card"><b>البيانات</b><div class="s">'+VIS().length+' عنصر محفوظ على هذا الجهاز فقط.</div>'+(ANDROID?'':'<div class="rowbtn"><button class="btn sm" data-act="export">نسخة احتياطية</button><button class="btn sm" data-act="import">استعادة</button></div>')+'</div>';}
 function vReview(){const R=S.review;
@@ -772,9 +774,11 @@ const acts={
  async unhideFolder(d){const o=d.o,l=S.set.hid[o];const pw=await askPass('كلمة السر لإلغاء إخفاء «'+o+'» نهائياً');if(!pw)return;if(!await chkLock(l,pw)){toast('كلمة السر غير صحيحة');return;}delete S.set.hid[o];S.unl.delete('o:'+o);saveSet();render();toast('أُلغي الإخفاء');},
  async reindex(){const todo=S.items.filter(i=>!(i.text||'').trim());if(!todo.length){toast('كل الملفات مفهرسة بنصوصها');return;}
   let n=0;try{for(const it of todo){busy('فهرسة النص '+(++n)+' من '+todo.length+'…',n/todo.length);await ensureText(it);}toast('تمت فهرسة '+n+' ملف');}catch(e){toast('تعذّرت الفهرسة (تحتاج إنترنت أول مرة): '+(e.message||e));}finally{unbusy();}render();},
- async setPin(){await ensurePw();const old=await askPass('أدخل كلمة السر الحالية',false,true);if(!old)return;if(!await chkLock(S.set.pin,old)){toast('كلمة السر غير صحيحة');return;}
-  const pw=await askPass('كلمة السر الجديدة (6 أرقام)',true,true);if(!pw)return;const l=await mkLock(pw);l.len=6;S.set.pin=l;saveSet();render();toast('تم تغيير كلمة السر');},
- bioToggle(){S.set.bio=!S.set.bio;saveSet();render();toast(S.set.bio?'تم تفعيل البصمة':'أُلغيت البصمة');},
+ async setPin(d){await ensurePw();const f=d&&d.w==='f';const cur=f&&S.set.pinF?S.set.pinF:S.set.pin;
+  const old=await askPass('أدخل كلمة السر الحالية'+(f?' لـ«ملفاتي»':' للبرنامج'),false,true);if(!old)return;if(!await chkLock(cur,old)){toast('كلمة السر غير صحيحة');return;}
+  const pw=await askPass('كلمة السر الجديدة'+(f?' لـ«ملفاتي»':' للبرنامج')+' (6 أرقام)',true,true);if(!pw)return;const l=await mkLock(pw);l.len=6;if(f)S.set.pinF=l;else S.set.pin=l;saveSet();render();toast('تم تغيير كلمة السر');},
+ async sameF(){const cur=S.set.pinF;if(!cur)return;const old=await askPass('أدخل كلمة سر «ملفاتي» الحالية',false,true);if(!old)return;if(!await chkLock(cur,old)){toast('كلمة السر غير صحيحة');return;}delete S.set.pinF;saveSet();render();toast('«ملفاتي» تستخدم الآن كلمة سر البرنامج');},
+ bioToggle(d){const k=d&&d.w==='f'?'bioF':'bio';S.set[k]=!S.set[k];saveSet();render();toast(S.set[k]?'تم تفعيل البصمة':'أُلغيت البصمة');},
  async pgDn(d){const it=S.items.find(i=>i.id===d.id),i=+d.i;await movePage(it,i,i+1);render();},
  async pdfDl(d){const it=S.items.find(i=>i.id===d.id);
   try{busy('تجهيز ملف PDF…',.3);const n=it.nb||1;let blob;
