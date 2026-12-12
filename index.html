@@ -599,6 +599,13 @@ async function lookupPlace(q){
  if(!r.ok)throw new Error('http '+r.status);const j=await r.json();
  return j.map(x=>{const a=x.address||{};const street=[a.road,a.house_number].filter(Boolean).join(' ');const city=[a.postcode,a.city||a.town||a.village||a.municipality].filter(Boolean).join(' ');
   return{label:[x.name&&x.name!==a.road?x.name:'',street,city].filter(Boolean).join('، ')||x.display_name,type:x.type,cls:x.category||x.class};});}
+S.set.places=S.set.places||[];
+const plKey=t=>nzs(t).replace(/\s+/g,' ').trim();
+function findPlace(t){const k=plKey(t);if(!k)return null;return S.set.places.find(p=>p.keys.includes(k))||null;}
+function rememberPlace(typed,label,dept){if(!label)return;const ks=[...new Set([plKey(typed),plKey(label)].filter(Boolean))];
+ let p=S.set.places.find(x=>ks.some(k=>x.keys.includes(k)));
+ if(p){p.label=label;p.keys=[...new Set(p.keys.concat(ks))];if(dept)p.dept=dept;}else S.set.places.push({keys:ks,label,dept:dept||''});
+ saveSet();}
 const MED=new Set(['hospital','clinic','doctors','dentist','pharmacy','healthcare']);
 const GOV=new Set(['townhall','government','courthouse','police','embassy','public_building','school','university','college']);
 const mapsLink=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
@@ -610,11 +617,12 @@ function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m
  +'<div class="grid2"><div><label class="l">التاريخ</label><input class="in" id="af_d" type="date" value="'+v.date+'"></div><div><label class="l">الوقت</label><input class="in" id="af_h" type="time" value="'+v.time+'"></div></div>'
  +'<label class="l">ملاحظات</label><textarea class="in" id="af_n" rows="3" dir="auto">'+esc(v.note)+'</textarea>'
  +'<div class="rw" style="flex-wrap:wrap"><button class="btn pri" data-m="ok">حفظ</button>'+(edit&&hasFile?'<button class="btn" data-m="open">فتح الملف</button>':'')+(edit?'<button class="btn warn" data-m="del">حذف</button>':'')+'<button class="btn" data-m="x">إلغاء</button></div></div>';
- let found=[];
+ let found=[];let typed=v.typed||v.place||'';
+ const pi=$('#af_p');if(pi)pi.addEventListener('change',()=>{const sp=findPlace(pi.value);if(sp&&sp.label!==pi.value){typed=pi.value;pi.value=sp.label;if(sp.dept&&!$('#af_x').value)$('#af_x').placeholder='آخر مرة هنا: '+sp.dept;toast('تم استخدام العنوان المحفوظ');}else if(!sp)typed=pi.value;});
  m.onclick=async e=>{const g=e.target.closest('[data-g]');
   if(g){const k=g.dataset.g,box=$('#af_r');
    if(k==='map'){const q=$('#af_p').value.trim();if(!q){toast('اكتب اسم المكان أولاً');return;}if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(mapsLink(q));else window.open(mapsLink(q),'_blank');return;}
-   if(k==='find'){const q=$('#af_p').value.trim();if(!q){toast('اكتب اسم المكان أولاً');return;}box.innerHTML='<div class="s">جارٍ البحث…</div>';
+   if(k==='find'){const q=$('#af_p').value.trim();if(!q){toast('اكتب اسم المكان أولاً');return;}typed=q;box.innerHTML='<div class="s">جارٍ البحث…</div>';
     try{found=await lookupPlace(q);box.innerHTML=found.length?found.map((f,i)=>'<div class="gsi" data-g="pick" data-i="'+i+'" dir="auto">'+esc(f.label)+'</div>').join(''):'<div class="s" style="color:#b3261e">لم أجد المكان. جرّب كتابة اسمه بالهولندي أو اللاتيني (مثل Flevoziekenhuis) أو افتحه بالخرائط.</div>';}
     catch(x){box.innerHTML='<div class="s" style="color:#b3261e">تعذّر البحث (يحتاج إنترنت)</div>';}return;}
    if(k==='pick'){const f=found[+g.dataset.i];$('#af_p').value=f.label;
@@ -626,7 +634,7 @@ function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m
   if(k==='x'){m.hidden=true;res(null);return;}
   if(k==='del'){m.hidden=true;res({del:true});return;}
   if(k==='open'){m.hidden=true;res({open:true});return;}
-  const r={title:$('#af_t').value.trim(),place:$('#af_p').value.trim(),dept:$('#af_x').value.trim(),date:$('#af_d').value,time:$('#af_h').value,note:$('#af_n').value.trim()};
+  const r={typed:typed,title:$('#af_t').value.trim(),place:$('#af_p').value.trim(),dept:$('#af_x').value.trim(),date:$('#af_d').value,time:$('#af_h').value,note:$('#af_n').value.trim()};
   if(!r.title||!r.date){toast('اكتب اسم الموعد والتاريخ');return;}m.hidden=true;res(r);};});}
 /* ---------- voice appointment ---------- */
 const NUMW={واحد:1,واحده:1,اثنين:2,اثنان:2,اتنين:2,ثلاثه:3,تلاته:3,اربعه:4,خمسه:5,سته:6,سبعه:7,ثمانيه:8,تمانيه:8,تسعه:9,عشره:10,عشرين:20,ثلاثين:30};
@@ -829,12 +837,14 @@ const acts={
  calToday(){S.calM=null;S.calDay=today();render();},
  calDay(d){S.calDay=d.d;render();},
  async voiceAppt(){const p=await voiceAppt();if(!p)return;if(!p.date)toast('لم أفهم التاريخ، اختره يدوياً');await acts.newAppt({d:p.date||today()},p);},
- async newAppt(d,pre){const r=await apptForm(pre?{date:pre.date||d.d||today(),title:pre.title,place:pre.place,dept:'',time:pre.time,note:pre.note}:{date:d.d||today(),title:'',place:'',time:'',note:''},false);if(!r)return;
+ async newAppt(d,pre){if(pre&&pre.place){const sp=findPlace(pre.place);if(sp){pre.typed=pre.place;pre.place=sp.label;}}const r=await apptForm(pre?{date:pre.date||d.d||today(),title:pre.title,place:pre.place,typed:pre.typed||pre.place,dept:'',time:pre.time,note:pre.note}:{date:d.d||today(),title:'',place:'',time:'',note:''},false);if(!r)return;
   const it={id:uid(),title:r.title,subject:'',org:'مواعيدي',kind:'doc',source:'other',date:r.date,year:+r.date.slice(0,4),text:r.title+' '+r.place+' '+r.note,nb:0,mimes:[],createdAt:Date.now(),appts:[{id:uid(),date:r.date,time:r.time,title:r.title,place:r.place,dept:r.dept,note:r.note}]};
+  if(r.place)rememberPlace(r.typed,r.place,r.dept);
   S.items.push(it);sortItems();await putItem(it);scheduleItem(it);S.calDay=r.date;render();toast('تمت إضافة الموعد');},
  async editAppt(d){const it=S.items.find(i=>i.id===d.id);if(!it)return;const a=(it.appts||[]).find(x=>x.id===d.a);if(!a)return;
   const r=await apptForm({date:a.date,title:a.title,place:a.place||'',dept:a.dept||'',time:a.time||'',note:a.note||''},true,!!it.nb);if(!r)return;
   if(r.open){await acts.open({id:it.id});return;}
+  if(r.place&&!r.del)rememberPlace(r.typed,r.place,r.dept);
   cancelAppt(a);
   if(r.del){it.appts=it.appts.filter(x=>x!==a);if(!it.nb&&!it.appts.length){await delItem(it.id);S.items=S.items.filter(x=>x.id!==it.id);}else await putItem(it);render();toast('حُذف الموعد');return;}
   Object.assign(a,{date:r.date,time:r.time,title:r.title,place:r.place,dept:r.dept,note:r.note});
