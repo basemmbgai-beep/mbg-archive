@@ -243,7 +243,8 @@ function analyze(text,fname){
 const OFFS=[2,1,0];
 const CATS={appt:['📅','مواعيد'],bday:['🎂','أعياد ميلاد'],occ:['🎉','مناسبات رسمية']};
 const BDAY_RE=/عيد ميلاد|ميلاد|birthday|verjaardag|jarig|geboortedag|🎂|bday/i;
-const OCC_RE=/christmas|easter|new year|thanksgiving|halloween|valentine|mother.?s day|father.?s day|second day of|good friday|boxing day|tweede kerstdag|eerste kerstdag|oudejaar|feestdag|koningsdag|bevrijdingsdag|nieuwjaar|kerst|pasen|pinksteren|hemelvaart|sinterklaas|bank holiday|public holiday|national day|holiday|عيد الفطر|عيد الاضحى|عيد الأضحى|رمضان|رأس السنة|راس السنة|عطلة رسمية|يوم الاستقلال|المولد النبوي|الاسراء|الإسراء|ليلة القدر|eid|ramadan|عطلة/i;
+const OCC_RE=/paasdag|goede vrijdag|dierendag|sint maarten|moederdag|vaderdag|valentijn|zomertijd|wintertijd|nieuwjaarsdag|dag van de arbeid|prinsjesdag|dodenherdenking|werelddag|dag van|black friday|st\.? nicholas|epiphany|ascension|whit|pentecost|labou?r day|christmas|easter|new year|thanksgiving|halloween|valentine|mother.?s day|father.?s day|second day of|good friday|boxing day|tweede kerstdag|eerste kerstdag|oudejaar|feestdag|koningsdag|bevrijdingsdag|nieuwjaar|kerst|pasen|pinksteren|hemelvaart|sinterklaas|bank holiday|public holiday|national day|holiday|عيد الفطر|عيد الاضحى|عيد الأضحى|رمضان|رأس السنة|راس السنة|عطلة رسمية|يوم الاستقلال|المولد النبوي|الاسراء|الإسراء|ليلة القدر|eid|ramadan|عطلة/i;
+const calCat=e=>{const t=[e.cal,e.acc,e.acct].join(' ');if(/holiday|feestdag|feestdagen|festivos|feiertage|عطل|عطلة|عطلات|vakantie/i.test(t))return 'occ';if(/birthday|verjaardag|geburtstag|ميلاد|cumplea/i.test(t))return 'bday';return '';};
 const guessCat=t=>BDAY_RE.test(t||'')?'bday':OCC_RE.test(t||'')?'occ':'appt';
 const catOf=a=>a.cat||guessCat(a.title);
 const offsFor=a=>catOf(a)==='appt'?OFFS:[0];
@@ -978,17 +979,20 @@ function existingKeys(){const k=new Set(),d=new Set();for(const it of S.items)fo
 async function addApptFromCand(r){const it={id:uid(),title:r.title,subject:'',org:'مواعيدي',kind:'doc',source:'other',date:r.date,year:+r.date.slice(0,4),text:r.title+' '+(r.place||'')+' '+(r.note||''),nb:0,mimes:[],createdAt:Date.now(),appts:[{id:uid(),date:r.date,time:r.time||'',title:r.title,cat:r.cat||guessCat(r.title+' '+(r.note||'')),place:r.place||'',dept:r.dept||'',note:r.note||''}]};
  S.items.push(it);sortItems();await putItem(it);scheduleItem(it);}
 async function handleCands(cands,srcName){S.set.scanned=S.set.scanned||{};const ex=existingKeys();let added=0,asked=0,skipped=0;const doubts=[];
- for(const c of cands){const sk=srcName+'|'+nkey(c)+'|'+(c.srcKey||'');if(S.set.scanned[sk]||ex.k.has(nkey(c))||(c.fromCal&&ex.d.has(c.date+'|'+(c.time||''))&&0)){skipped++;continue;}
+ let fixedCat=0;const chg=new Set();
+ for(const c of cands){if(c.cat){const k=nkey(c);for(const it of S.items)for(const a of it.appts||[])if(a.cat!==c.cat&&nkey(a)===k){a.cat=c.cat;fixedCat++;chg.add(it);}}
+  const sk=srcName+'|'+nkey(c)+'|'+(c.srcKey||'');if(S.set.scanned[sk]||ex.k.has(nkey(c))||(c.fromCal&&ex.d.has(c.date+'|'+(c.time||''))&&0)){skipped++;continue;}
   if(c.conf==='ok'){await addApptFromCand(c);S.set.scanned[sk]=1;ex.k.add(nkey(c));added++;}else doubts.push({c,sk});}
+ for(const it of chg){await putItem(it);scheduleItem(it);}
  saveSet();render();
  for(const {c,sk} of doubts){toast('موعد يحتاج تأكيدك: '+c.why);asked++;
   const r=await apptForm({date:c.date,title:c.title,place:c.place||'',typed:c.place||'',dept:'',time:c.time||'',note:c.note||''},false);S.set.scanned[sk]=1;saveSet();
   if(r){await addApptFromCand(r);added++;}else skipped++;}
- render();toast('تمت إضافة '+added+' موعد'+(asked?' (سألتك عن '+asked+')':'')+(skipped?' · تخطّيت '+skipped:''));}
+ render();toast('تمت إضافة '+added+' موعد'+(asked?' (سألتك عن '+asked+')':'')+(skipped?' · تخطّيت '+skipped:'')+(fixedCat?' · صحّحت نوع '+fixedCat:''));}
 window.__scan=async(kind,json)=>{unbusy();if(json==='DENIED'){toast('لم تُمنح الصلاحية');return;}let arr=[];try{arr=JSON.parse(json);}catch(e){}
  const cands=[];
  if(kind==='cal'){for(const e of arr){const st=new Date(e.start);let date,time='';if(e.allDay){date=new Date(e.start).toISOString().slice(0,10);}else{date=st.getFullYear()+'-'+pad(st.getMonth()+1)+'-'+pad(st.getDate());time=pad(st.getHours())+':'+pad(st.getMinutes());}
-   if(date<today())continue;const title=(e.title||'').trim();cands.push({title:title||'موعد',date,time,place:e.loc||'',note:'من تقويم الهاتف'+(e.desc?': '+e.desc.slice(0,120):''),conf:title?'ok':'doubt',why:'الحدث بدون عنوان',srcKey:String(e.start),fromCal:1});}}
+   if(date<today())continue;const title=(e.title||'').trim();cands.push({title:title||'موعد',date,time,place:e.loc||'',note:'من تقويم الهاتف'+(e.desc?': '+e.desc.slice(0,120):''),conf:title?'ok':'doubt',why:'الحدث بدون عنوان',srcKey:String(e.start),fromCal:1,cat:calCat(e)||undefined});}}
  else{for(const m of arr)for(const c of apptsFromText(m.body,'رسالة من '+(m.from||'')))cands.push(Object.assign(c,{srcKey:String(m.date)}));}
  await handleCands(cands,kind);};
 function scanMenu(){const m=$('#modal');m.hidden=false;

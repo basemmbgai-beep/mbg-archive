@@ -239,7 +239,7 @@ public class MainActivity extends Activity {
                         android.net.Uri.Builder b = android.provider.CalendarContract.Instances.CONTENT_URI.buildUpon();
                         android.content.ContentUris.appendId(b, now - 3600000L);
                         android.content.ContentUris.appendId(b, now + 400L * 86400000L);
-                        android.database.Cursor c = getContentResolver().query(b.build(), new String[]{"title", "begin", "allDay", "eventLocation", "description"}, null, null, "begin ASC");
+                        android.database.Cursor c = getContentResolver().query(b.build(), new String[]{"title", "begin", "allDay", "eventLocation", "description", "calendar_displayName", "account_name", "account_type"}, null, null, "begin ASC");
                         if (c != null) {
                             int n = 0;
                             while (c.moveToNext() && n < 400) {
@@ -249,6 +249,9 @@ public class MainActivity extends Activity {
                                 o.put("allDay", c.getInt(2) == 1);
                                 o.put("loc", c.getString(3));
                                 o.put("desc", c.getString(4));
+                                o.put("cal", c.getString(5));
+                                o.put("acc", c.getString(6));
+                                o.put("acct", c.getString(7));
                                 arr.put(o);
                                 n++;
                             }
