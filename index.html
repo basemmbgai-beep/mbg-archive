@@ -599,11 +599,12 @@ function vInv(){
  for(const co of Object.keys(g).sort()){const open=S.openCo===co;
   h+='<div class="card" style="padding:0;overflow:hidden"><div class="row" style="margin:0;border:0;border-radius:0;'+(open?'background:var(--acb)':'')+'" data-act="co" data-co="'+esc(co)+'"><b class="grow" dir="ltr" style="text-align:right">'+esc(co)+'</b><button class="x" style="color:var(--ac);margin-inline-end:6px" data-act="renOrg" data-o="'+esc(co)+'" data-kind="invoice" aria-label="إعادة تسمية">✎</button><span class="s">'+g[co].length+' فاتورة '+(open?'▾':'▸')+'</span></div>'+(open?'<div style="padding:8px">'+g[co].map(itemRow).join('')+'</div>':'')+'</div>';}
  return h;}
-async function lookupPlace(q){
- const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=ar,nl,en&extratags=1&q='+encodeURIComponent(q));
+function detectLang(t){t=String(t||'');if(/[\u0600-\u06FF]/.test(t))return'ar';if(/[äöüß]|stra(ss|ß)e|\b(platz|allee|weg|gasse)\b|\b(deutschland|berlin|münchen|hamburg)\b/i.test(t))return'de';if(/straat|laan|plein|gracht|\b(weg|kade|singel|nederland)\b|\bnl\b/i.test(t))return'nl';return/[a-z]/i.test(t)?'en':'';}
+async function lookupPlace(q,lang){const sep=lang==='ar'||!lang?'،':',';const al=lang?lang:'ar,nl,en';
+ const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language='+al+'&extratags=1&q='+encodeURIComponent(q));
  if(!r.ok)throw new Error('http '+r.status);const j=await r.json();
  return j.map(x=>{const a=x.address||{};const street=[a.road,a.house_number].filter(Boolean).join(' ');const city=[a.postcode,a.city||a.town||a.village||a.municipality].filter(Boolean).join(' ');
-  const ex=x.extratags||{};return{label:[x.name&&x.name!==a.road?x.name:'',street,city].filter(Boolean).join('، ')||x.display_name,type:x.type,cls:x.category||x.class,name:x.name||'',addr:[street,city].filter(Boolean).join('، '),city:a.city||a.town||a.village||a.municipality||'',phone:ex.phone||ex['contact:phone']||'',web:ex.website||ex['contact:website']||'',hours:ex.opening_hours||''};});}
+  const ex=x.extratags||{};return{label:[x.name&&x.name!==a.road?x.name:'',street,city].filter(Boolean).join(sep+' ')||x.display_name,type:x.type,cls:x.category||x.class,name:x.name||'',addr:[street,city].filter(Boolean).join(sep+' '),city:a.city||a.town||a.village||a.municipality||'',phone:ex.phone||ex['contact:phone']||'',web:ex.website||ex['contact:website']||'',hours:ex.opening_hours||''};});}
 S.set.places=S.set.places||[];
 const plKey=t=>nzs(t).replace(/\s+/g,' ').trim();
 function findPlace(t){const k=plKey(t);if(!k)return null;return S.set.places.find(p=>p.keys.includes(k))||null;}
@@ -1001,7 +1002,7 @@ const acts={
  goMapQ(d){openMap(d.q,{key:d.k||d.q,label:(d.q||'').split('،')[0]});},
  async favVisit(d){const p=mget(d.id);logVisit(plKey(p.address||p.name),p.name||p.address,'visit');toast('تم تسجيل الزيارة');},
  async favFetch(d){const p=mget(d.id);const q=[p.name,p.city].filter(Boolean).join(' ')||p.address;if(!q){toast('اكتب الاسم أولاً');return;}
-  toast('جاري البحث في الإنترنت…');let res=[];try{res=await lookupPlace(q);if(!res.length&&p.address)res=await lookupPlace(p.address);}catch(e){toast('تعذّر البحث (يحتاج إنترنت)');return;}
+  const lg=detectLang(p.address)||detectLang(p.name+' '+p.city);toast('جاري البحث في الإنترنت…');let res=[];try{res=await lookupPlace(q,lg);if(!res.length&&p.address)res=await lookupPlace(p.address,lg);}catch(e){toast('تعذّر البحث (يحتاج إنترنت)');return;}
   if(!res.length){toast('لم أجد نتائج، جرّب الاسم بالهولندي مع المدينة');return;}
   const opts=res.map((r,i)=>({id:String(i),n:r.label+(r.phone?' · '+r.phone:'')}));
   const pick=await pickFolder('اختر النتيجة الصحيحة لتحديث التفاصيل',opts,'0');if(pick===null)return;const r=res[+pick];
