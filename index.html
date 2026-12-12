@@ -64,6 +64,8 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 #scan .vw{flex:1;position:relative;margin:12px 16px;border-radius:16px;overflow:hidden;background:#232A2F}
 #scan video{width:100%;height:100%;object-fit:cover}
 #scan .fr{position:absolute;inset:36px 28px;border:3px solid #4FD1C5;border-radius:10px;pointer-events:none}
+#flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
+#thumb{position:absolute;bottom:12px;left:12px;width:64px;height:84px;object-fit:cover;border:2px solid #4FD1C5;border-radius:8px;background:#000}
 #scan .bar{height:120px;display:flex;align-items:center;justify-content:space-around}
 #scan .shut{width:76px;height:76px;border-radius:50%;border:4px solid #fff;background:none;padding:0}
 #scan .shut i{display:block;width:58px;height:58px;border-radius:50%;background:#fff;margin:auto}
@@ -87,7 +89,7 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 <div id="app"></div>
 <div id="scan" hidden>
  <div style="padding:16px;display:flex;justify-content:space-between;align-items:center"><b>مسح ورقة</b><span id="scn" style="font-size:14px;padding:6px 14px;border-radius:20px;background:#2A3238">0 صفحات</span></div>
- <div class="vw"><video id="cam" playsinline muted></video><div class="fr"></div></div>
+ <div class="vw"><video id="cam" playsinline muted></video><div class="fr"></div><div id="flash"></div><img id="thumb" alt="" hidden><button class="sb" id="undo" data-act="scanUndo" style="position:absolute;top:10px;left:10px;height:38px;font-size:13px">↩ حذف الأخيرة</button></div>
  <div class="bar"><button class="sb" data-act="scanGallery">المعرض</button><button class="shut" data-act="snap" aria-label="التقاط"><i></i></button><span style="display:flex;gap:8px"><button class="sb pri" data-act="scanDone">تم</button><button class="sb" data-act="scanClose">إغلاق</button></span></div>
 </div>
 <div id="busy" hidden><div class="bx"><div id="bt">…</div><div class="pg"><i id="bp"></i></div></div></div>
@@ -227,7 +229,7 @@ async function prep(blob){
  const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.25)';x.drawImage(bmp,0,0,c.width,c.height);return c;}
 async function ocrCanvases(cs,label){
  await needTess();
- const w=await Tesseract.createWorker(S.set.lang,1,{logger:m=>{if(m.status==='recognizing text')busy(label,m.progress);}});
+ const w=await Tesseract.createWorker(S.set.lang,1,{logger:m=>{const st={'loading tesseract core':'تحميل محرّك القراءة…','initializing tesseract':'تهيئة المحرّك…','loading language traineddata':'تحميل ملفات اللغة (أول مرة فقط)…','initializing api':'تهيئة…','recognizing text':label};if(st[m.status])busy(st[m.status]+(m.progress?' '+Math.round(m.progress*100)+'%':''),m.progress);}});
  let txt='';
  try{for(const c of cs){const r=await w.recognize(c);txt+=r.data.text+'\n';}}finally{await w.terminate();}
  return txt;}
@@ -268,7 +270,10 @@ async function processFiles(files,source){
 
 /* ---------- camera ---------- */
 const Scan={stream:null,pages:[]};
-const updScan=()=>{$('#scn').textContent=Scan.pages.length+' صفحات';};
+const updScan=()=>{$('#scn').textContent=Scan.pages.length+' صفحات';const th=$('#thumb');const last=Scan.pages[Scan.pages.length-1];if(last){th.src=URL.createObjectURL(last);th.hidden=false;}else th.hidden=true;};
+function shutterFx(){const f=$('#flash');f.style.transition='none';f.style.opacity='.9';requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='opacity .35s';f.style.opacity='0';}));
+ try{const c=new (window.AudioContext||window.webkitAudioContext)();const o=c.createOscillator(),g=c.createGain();o.type='square';o.frequency.value=1500;o.connect(g);g.connect(c.destination);g.gain.setValueAtTime(.12,c.currentTime);g.gain.exponentialRampToValueAtTime(.001,c.currentTime+.08);o.start();o.stop(c.currentTime+.09);}catch(e){}
+ if(navigator.vibrate)navigator.vibrate(40);}
 async function openScan(){
  Scan.pages=[];updScan();$('#scan').hidden=false;
  try{Scan.stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:2560},height:{ideal:1440}},audio:false});
@@ -276,7 +281,8 @@ async function openScan(){
  catch(e){closeScan();toast('تعذّر فتح الكاميرا — اختر صورة من المعرض');$('#fi').click();}}
 function closeScan(){if(Scan.stream)Scan.stream.getTracks().forEach(t=>t.stop());Scan.stream=null;$('#scan').hidden=true;}
 function snap(){const v=$('#cam');if(!v.videoWidth)return;const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);
- c.toBlob(b=>{Scan.pages.push(b);updScan();if(navigator.vibrate)navigator.vibrate(30);},'image/jpeg',.92);}
+ shutterFx();c.toBlob(b=>{Scan.pages.push(b);updScan();},'image/jpeg',.92);}
+function undoScan(){Scan.pages.pop();updScan();}
 async function doneScan(){if(!Scan.pages.length){closeScan();return;}
  const fs_=Scan.pages.map((b,i)=>new File([b],'scan-'+(i+1)+'.jpg',{type:'image/jpeg'}));closeScan();await processFiles(fs_,'camera');}
 
@@ -409,7 +415,7 @@ const acts={
  org(d){S.f={year:+d.y,org:d.o,kind:null,q:''};S.view='list';S.sel=null;render();},
  co(d){S.openCo=S.openCo===d.co?null:d.co;render();},
  open(d){S.sel=d.id;render();},
- scan(){openScan();},snap,scanDone:doneScan,scanClose:closeScan,
+ scan(){openScan();},snap,scanUndo:undoScan,scanDone:doneScan,scanClose:closeScan,
  scanGallery(){closeScan();$('#fi').click();},
  pick(){$('#fi').click();},
  rvAdd(){S.review.appts.push({id:uid(),date:today(),time:'',title:'موعد'});render();},
