@@ -109,9 +109,76 @@ public class MainActivity extends Activity {
         }
     }
 
+
+    private String pendingScan = null;
+
+    private void scanJs(final String kind, final String json) {
+        runOnUiThread(new Runnable() {
+            public void run() {
+                web.evaluateJavascript("window.__scan&&window.__scan(" + JSONObject.quote(kind) + "," + JSONObject.quote(json) + ")", null);
+            }
+        });
+    }
+
+    private void runScan(final String kind) {
+        new Thread(new Runnable() {
+            public void run() {
+                try {
+                    org.json.JSONArray arr = new org.json.JSONArray();
+                    if (kind.equals("cal")) {
+                        long now = System.currentTimeMillis();
+                        android.net.Uri.Builder b = android.provider.CalendarContract.Instances.CONTENT_URI.buildUpon();
+                        android.content.ContentUris.appendId(b, now - 3600000L);
+                        android.content.ContentUris.appendId(b, now + 400L * 86400000L);
+                        android.database.Cursor c = getContentResolver().query(b.build(), new String[]{"title", "begin", "allDay", "eventLocation", "description"}, null, null, "begin ASC");
+                        if (c != null) {
+                            int n = 0;
+                            while (c.moveToNext() && n < 400) {
+                                org.json.JSONObject o = new org.json.JSONObject();
+                                o.put("title", c.getString(0));
+                                o.put("start", c.getLong(1));
+                                o.put("allDay", c.getInt(2) == 1);
+                                o.put("loc", c.getString(3));
+                                o.put("desc", c.getString(4));
+                                arr.put(o);
+                                n++;
+                            }
+                            c.close();
+                        }
+                    } else {
+                        long since = System.currentTimeMillis() - 90L * 86400000L;
+                        android.database.Cursor c = getContentResolver().query(android.net.Uri.parse("content://sms/inbox"), new String[]{"address", "body", "date"}, "date > ?", new String[]{String.valueOf(since)}, "date DESC");
+                        if (c != null) {
+                            int n = 0;
+                            while (c.moveToNext() && n < 600) {
+                                org.json.JSONObject o = new org.json.JSONObject();
+                                o.put("from", c.getString(0));
+                                o.put("body", c.getString(1));
+                                o.put("date", c.getLong(2));
+                                arr.put(o);
+                                n++;
+                            }
+                            c.close();
+                        }
+                    }
+                    scanJs(kind, arr.toString());
+                } catch (Exception e) {
+                    scanJs(kind, "[]");
+                }
+            }
+        }).start();
+    }
+
     @Override
     public void onRequestPermissionsResult(int rc, String[] p, int[] g) {
         super.onRequestPermissionsResult(rc, p, g);
+        if ((rc == 80 || rc == 81) && pendingScan != null) {
+            String k = pendingScan;
+            pendingScan = null;
+            if (g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) runScan(k);
+            else scanJs(k, "DENIED");
+            return;
+        }
         if (rc == 78 && pendingPerm != null) {
             if (g.length > 0 && g[0] == PackageManager.PERMISSION_GRANTED) pendingPerm.grant(pendingPerm.getResources());
             else pendingPerm.deny();
@@ -300,6 +367,20 @@ public class MainActivity extends Activity {
                         i.putExtra(android.content.Intent.EXTRA_TEXT, t);
                         startActivity(android.content.Intent.createChooser(i, "مشاركة"));
                     } catch (Exception e) {}
+                }
+            });
+        }
+        @JavascriptInterface
+        public void scanPhone(final String kind) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    String perm = kind.equals("cal") ? Manifest.permission.READ_CALENDAR : Manifest.permission.READ_SMS;
+                    if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED) {
+                        pendingScan = kind;
+                        requestPermissions(new String[]{perm}, kind.equals("cal") ? 80 : 81);
+                        return;
+                    }
+                    runScan(kind);
                 }
             });
         }
