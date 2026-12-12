@@ -356,14 +356,25 @@ async function checkUpdate(){try{S.chk='';const r=await fetch('https://raw.githu
 const updBtn=()=>S.newVer?'<button class="btn" data-act="doUpdate" style="width:100%;margin:0 0 12px;background:#f5c518;color:#222;border:0;font-weight:700">⬆️ هناك نسخة جديدة — v'+S.newVer+' (اضغط للتحديث)</button>':'';
 const TILES={files:['📁','ملفاتي'],appts:['📅','مواعيدي'],favs:['<svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5C7.6 1.5 4.2 4.9 4.2 9.2c0 5.6 7.8 13.3 7.8 13.3s7.8-7.7 7.8-13.3c0-4.3-3.4-7.7-7.8-7.7z" fill="#EA4335"/><circle cx="12" cy="9.2" r="3.2" fill="#fff"/></svg>','عناوين'],mgmt:['📊','إدارة'],set:['⚙️','الإعدادات'],notes:['📝','مذكرة'],tasks:['✅','مهمات']};
 const TL=k=>{const o=(S.set.tiles||{})[k]||{};return [o.ic||TILES[k][0],o.t||TILES[k][1]];};
+
+function homeAppts(up0){const R=S.set.hRange||'day',V=S.set.hView||'cards';
+ let L;if(R==='all')L=up0;else if(R==='week')L=up0.filter(x=>daysTo(x.a.date)<=7);else if(R==='month')L=up0.filter(x=>daysTo(x.a.date)<=31);else L=up0.length?up0.filter(x=>x.a.date===up0[0].a.date):[];
+ const sel=(k,v,o)=>'<select class="in" data-bind="set.'+k+'" data-after="home" style="margin:0;flex:1;min-width:0">'+o.map(x=>'<option value="'+x[0]+'"'+(v===x[0]?' selected':'')+'>'+x[1]+'</option>').join('')+'</select>';
+ const nm=a=>esc(a.title||'موعد')+(a.place?' · '+esc(pDisp(a.place).split('،')[0]):'');
+ const st=a=>isMed(a)?'font-weight:800;text-decoration:underline':'';
+ let h='<div style="display:flex;gap:8px;margin:18px 0 8px;align-items:center"><span class="s" style="flex:none">المواعيد</span>'+sel('hRange',R,[['all','الكل'],['day','يوم واحد'],['week','أسبوع'],['month','شهر']])+sel('hView',V,[['cards','بطاقات'],['list','كتابة'],['icons','أيقونات كبيرة'],['agenda','أجندة']])+'</div>';
+ if(!L.length)return h+'<div class="empty">لا توجد مواعيد قادمة</div>';
+ if(V==='list')return h+'<div class="card" style="padding:4px 12px">'+L.map(({a})=>'<div data-act="goAppts" style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #eee;cursor:pointer"><span dir="ltr" style="flex:none;font-weight:700;font-size:13px">'+fs(a.date)+(a.time?' '+a.time:'')+'</span><span style="flex:1;min-width:0;'+st(a)+'" dir="auto">'+nm(a)+'</span>'+dayChip(daysTo(a.date))+'</div>').join('')+'</div>';
+ if(V==='icons')return h+'<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+L.map(({a})=>{const d=new Date(a.date+'T00:00:00');const n=daysTo(a.date);const c=n<=1?'#d93025':n<=7?'#f39c12':n<=31?'#1a73e8':'#0f6d63';return '<div class="card" data-act="goAppts" style="cursor:pointer;text-align:center;margin:0;padding:12px 8px"><div style="color:'+c+';font-size:34px;font-weight:800;line-height:1">'+d.getDate()+'</div><div style="color:'+c+';font-weight:700;font-size:13px">'+NLM[d.getMonth()]+'</div>'+(a.time?'<div class="s" dir="ltr">'+a.time+'</div>':'')+'<div style="margin-top:4px;font-size:14px;'+st(a)+'" dir="auto">'+nm(a)+'</div></div>';}).join('')+'</div>';
+ if(V==='agenda'){const g={};L.forEach(x=>(g[x.a.date]=g[x.a.date]||[]).push(x));return h+Object.keys(g).sort().map(d=>'<div style="display:flex;gap:10px;margin-bottom:10px"><div style="flex:none;width:92px;text-align:center"><div dir="ltr" style="font-weight:800;font-size:13px">'+fs(d)+'</div><div style="margin-top:4px">'+dayChip(daysTo(d))+'</div></div><div style="flex:1;min-width:0;border-right:3px solid #0f6d63;padding-right:10px">'+g[d].map(({a})=>'<div data-act="goAppts" style="padding:4px 0;cursor:pointer"><span dir="ltr" class="s">'+(a.time||'')+'</span> <span style="'+st(a)+'" dir="auto">'+nm(a)+'</span></div>').join('')+'</div></div>').join('');}
+ return h+L.slice(0,30).map(({a})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="margin-top:4px;'+st(a)+'" dir="auto">'+nm(a)+'</div></div>';}).join('');}
 const vLaunch=()=>{const up0=upcoming().filter(x=>catOf(x.a)==='appt');const up=up0.length?up0.filter(x=>x.a.date===up0[0].a.date):[];const sm=(a,ic,t,sub,cls)=>'<button class="sbtn '+(cls||'')+'" data-act="'+a+'"><span class="si">'+ic+'</span><b>'+t+'</b><small>'+sub+'</small></button>';
  return '<div class="launch2">'+updBtn()+'<div class="srow"><div class="sbtn logo" data-act="logoTap"><img src="'+LOGO+'" alt=""><small style="color:#fff;opacity:.85;font-size:10px;margin-top:2px">v'+VERSION+'</small></div>'
  +sm('goFiles',TL('files')[0],TL('files')[1],'🔒')+sm('goAppts',TL('appts')[0],TL('appts')[1],up0.length+'')
  +sm('goFavs',TL('favs')[0],TL('favs')[1],metaOf('place').length+'')+sm('goMgmt',TL('mgmt')[0],TL('mgmt')[1],'📍')+sm('goSet',TL('set')[0],TL('set')[1],'🔒')
  +'</div>'
  +'<div class="srow2">'+sm('goNotes',TL('notes')[0],TL('notes')[1],(S.set.notes||[]).length+'')+sm('goTasks',TL('tasks')[0],TL('tasks')[1],(S.set.tasks||[]).filter(t=>!t.done).length+'')+'</div>'
- +'<h2 style="margin:18px 0 8px">'+(up.length?'أقرب موعد · '+fs(up[0].a.date):'المواعيد القادمة')+'</h2>'
- +(up.length?up.slice(0,6).map(({a,it})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="margin-top:4px;'+(isMed(a)?'font-weight:800;text-decoration:underline':'')+'" dir="auto">'+esc(a.title||'موعد')+(a.place?' · '+esc(pDisp(a.place).split('،')[0]):'')+'</div></div>';}).join(''):'<div class="empty">لا توجد مواعيد قادمة</div>')
+ +homeAppts(up0)
  +'</div>';};
 
 /* ---------- pages order / merged PDF ---------- */
@@ -1211,7 +1222,7 @@ function askName(msg,val,scopes){return new Promise(res=>{const m=$('#modal');m.
  m.innerHTML='<div class="box"><p>'+esc(msg)+'</p><input class="in" id="mi" dir="auto" value="'+esc(val)+'"><div class="rw" style="flex-wrap:wrap">'+scopes.map((x,i)=>'<button class="btn '+(i===0?'pri':'')+'" data-m="'+i+'">'+x+'</button>').join('')+'<button class="btn" data-m="x">إلغاء</button></div></div>';
  m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v=($('#mi').value||'').trim();m.hidden=true;res(b.dataset.m==='x'||!v?null:{v,i:+b.dataset.m});};
  setTimeout(()=>{const i=$('#mi');if(i)i.focus();},60);});}
-const AFTER={set(){saveSet();scheduleAll();},path(){const R=S.review;const p=R.kind==='invoice'?'فواتير ‹ '+R.org:(+R.date.slice(0,4)||'')+' ‹ '+R.org;$('#path').textContent='سيُحفظ في: الأرشيف ‹ '+p;}};
+const AFTER={home(){saveSet();render();},set(){saveSet();scheduleAll();},path(){const R=S.review;const p=R.kind==='invoice'?'فواتير ‹ '+R.org:(+R.date.slice(0,4)||'')+' ‹ '+R.org;$('#path').textContent='سيُحفظ في: الأرشيف ‹ '+p;}};
 const acts={
  async nav(d){if(!wide()&&!S.filesOK&&!['appts','favs','mgmt'].includes(d.v)){if(!await gate('files'))return;S.filesOK=true;}S.view=d.v;S.sel=null;if(d.v==='home'){S.f={year:null,org:null,kind:null,q:''};}render();},
  back(){S.sel=null;render();},
