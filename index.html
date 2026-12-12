@@ -1091,7 +1091,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.fb){const p=mget(S.favId);if(p){p[t.dataset.fb]=t.value;putMeta(p);if(t.dataset.fb==='phone')render();}}
  if(t.id==='fph'&&t.files[0]){favSavePhoto(S.favPhotoFor,t.files[0]);t.value='';}
  if(t.id==='fi'){processFiles(t.files,'file');t.value='';}});
-window.addEventListener('resize',()=>{if(!S.review)render();});
+let _w=wide();window.addEventListener('resize',()=>{const n=wide();if(n===_w)return;_w=n;if(!S.review)render();});
 window.__back=()=>{if(!$('#modal').hidden){$('#modal').hidden=true;return true;}
  if(['fav','favs','mgmt'].includes(S.view)){acts.vBack();return true;}if(!$('#scan').hidden){closeScan();return true;}
  if(S.review){S.review=null;S.view='home';render();return true;}if(S.sel&&!wide()){S.sel=null;render();return true;}if(!wide()&&(S.view==='home'||(S.view==='appts'&&!S.filesOK))){S.filesOK=false;S.view='launch';render();return true;}if(S.view==='launch')return false;if(S.view!=='home'){S.view='home';render();return true;}return false;};
