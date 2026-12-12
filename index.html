@@ -361,7 +361,7 @@ const vLaunch=()=>{const up0=upcoming().filter(x=>catOf(x.a)==='appt');const up=
  +'</div>'
  +'<div class="srow2">'+sm('goNotes','📝','مذكرة',(S.set.notes||[]).length+'')+sm('goTasks','✅','مهمات',(S.set.tasks||[]).filter(t=>!t.done).length+'')+'</div>'
  +'<h2 style="margin:18px 0 8px">'+(up.length?'أقرب موعد · '+fs(up[0].a.date):'المواعيد القادمة')+'</h2>'
- +(up.length?up.slice(0,6).map(({a,it})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="margin-top:4px;'+(isMed(a)?'font-weight:800;text-decoration:underline':'')+'" dir="auto">'+esc(a.title||'موعد')+(a.place?' · '+esc(a.place.split('،')[0]):'')+'</div></div>';}).join(''):'<div class="empty">لا توجد مواعيد قادمة</div>')
+ +(up.length?up.slice(0,6).map(({a,it})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="margin-top:4px;'+(isMed(a)?'font-weight:800;text-decoration:underline':'')+'" dir="auto">'+esc(a.title||'موعد')+(a.place?' · '+esc(pDisp(a.place).split('،')[0]):'')+'</div></div>';}).join(''):'<div class="empty">لا توجد مواعيد قادمة</div>')
  +'</div>';};
 
 /* ---------- pages order / merged PDF ---------- */
@@ -661,7 +661,7 @@ const mapsLink=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURICo
 function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m.hidden=false;
  m.innerHTML='<div class="box" style="max-height:88vh;overflow:auto"><p><b>'+(edit?'تعديل الموعد':'موعد جديد')+'</b></p>'
  +'<label class="l">ما هو الموعد؟</label><input class="in" id="af_t" dir="auto" value="'+esc(v.title)+'" placeholder="مثال: موعد عند الطبيب">'
- +'<label class="l">المكان</label><input class="in" id="af_p" dir="auto" value="'+esc(v.place)+'" placeholder="اسم المكان (يفضّل بالهولندي أو اللاتيني للبحث)"><div class="rowbtn" style="margin:0 0 6px"><button class="btn sm" data-g="find">📍 اجلب العنوان بالتفصيل</button><button class="btn sm" data-g="map">🗺 افتح بالخرائط</button></div><div id="af_r"></div>'
+ +'<label class="l">المكان</label><input class="in" id="af_p" dir="auto" value="'+esc(v.place)+'" placeholder="اسم المكان (يفضّل بالهولندي أو اللاتيني للبحث)"><div class="rowbtn" style="margin:0 0 6px"><button class="btn sm" data-g="find">📍 اجلب العنوان بالتفصيل</button><button class="btn sm" data-g="map">🗺 افتح بالخرائط</button><button class="btn sm" data-g="newp">➕ عنوان خاص جديد</button></div><div id="af_r"></div>'
  +'<label class="l">القسم / رقم القسم / الطابق / الغرفة</label><input class="in" id="af_x" dir="auto" value="'+esc(v.dept||'')+'" placeholder="مثال: قسم العظام، رقم 12">'
  +'<div class="grid2"><div><label class="l">التاريخ</label><input class="in" id="af_d" type="date" value="'+v.date+'"></div><div><label class="l">الوقت</label><input class="in" id="af_h" type="time" value="'+v.time+'"></div></div>'
  +'<label class="l">النوع</label><select class="in" id="af_c">'+Object.entries(CATS).map(([k,v2])=>'<option value="'+k+'"'+((v.cat||guessCat(v.title))===k?' selected':'')+'>'+v2[0]+' '+v2[1]+'</option>').join('')+'</select>'
@@ -690,6 +690,7 @@ function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m
  const ti=$('#af_t');if(ti)ti.addEventListener('change',()=>{const x=$('#af_x');if(!x.value){const dd=deptFromTitle(ti.value);if(dd)x.value=dd;}});
  m.onclick=async e=>{const g=e.target.closest('[data-g]');
   if(g){const k=g.dataset.g,box=$('#af_r');
+   if(k==='newp'){const P=await placeEditor({name:'',street:'',num:''});if(P){await savePlaceObj(P);typed=P.name;$('#af_p').value=P.address;toast('تم حفظ العنوان واختياره');}return;}
    if(k==='map'){const q=$('#af_p').value.trim();if(!q){toast('اكتب اسم المكان أولاً');return;}openMap(q);return;}
    if(k==='find'){const q=$('#af_p').value.trim();if(!q){toast('اكتب اسم المكان أولاً');return;}typed=q;box.innerHTML='<div class="s">جارٍ البحث…</div>';
     try{found=await lookupPlace(q);box.innerHTML=found.length?found.map((f,i)=>'<div class="gsi" data-g="pick" data-i="'+i+'" dir="auto">'+esc(f.label)+'</div>').join(''):'<div class="s" style="color:#b3261e">لم أجد المكان. جرّب كتابة اسمه بالهولندي أو اللاتيني (مثل Flevoziekenhuis) أو افتحه بالخرائط.</div>';}
@@ -705,6 +706,53 @@ function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m
   if(k==='open'){m.hidden=true;res({open:true});return;}
   const r={typed:typed,title:$('#af_t').value.trim(),place:$('#af_p').value.trim(),dept:$('#af_x').value.trim(),date:$('#af_d').value,time:$('#af_h').value,cat:$('#af_c').value,note:$('#af_n').value.trim()};
   if(!r.title||!r.date){toast('اكتب اسم الموعد والتاريخ');return;}m.hidden=true;res(r);};});}
+
+/* ---------- عناوين خاصة (مع بحث ذكي + أقرب موقف) ---------- */
+const pObj=str=>{if(!str)return null;const k=plKey(str);return metaOf('place').find(p=>(p.address&&(p.address===str||plKey(p.address)===k))||(p.name&&plKey(p.name)===k))||null;};
+const pDisp=str=>{const p=pObj(str);return p&&p.name?p.name:str;};
+const parkLine=str=>{const p=pObj(str);return p&&p.parking?'<div class="s">🅿️ أقرب موقف: '+esc(p.parking.name||'موقف سيارات')+(p.parking.dist!=null?' · '+p.parking.dist+' م':'')+'</div>':'';};
+const hav=(a,b,c,d)=>{const R=6371000,r=x=>x*Math.PI/180,dl=r(c-a),dn=r(d-b);const h=Math.sin(dl/2)**2+Math.cos(r(a))*Math.cos(r(c))*Math.sin(dn/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(h)));};
+async function nomSearch(q,lim){const al=detectLang(q)||'nl';const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit='+(lim||5)+'&accept-language='+(al==='ar'?'ar,nl,en':al+',en')+'&q='+encodeURIComponent(q));if(!r.ok)throw new Error('http');const j=await r.json();
+ return j.map(x=>{const a=x.address||{};const street=a.road||a.pedestrian||a.footway||'';return{name:x.name&&x.name!==a.road?x.name:'',street,num:a.house_number||'',zip:a.postcode||'',city:a.city||a.town||a.village||a.municipality||'',country:a.country||'',lat:+x.lat,lon:+x.lon,disp:x.display_name};});}
+const fullAddr=o=>{const l1=[o.street,o.num].filter(Boolean).join(' ');const l2=[o.zip,o.city].filter(Boolean).join(' ');const c=o.country&&!/^(nederland|netherlands|هولندا)$/i.test(o.country)?o.country:'';return[l1,l2,c].filter(Boolean).join(', ');};
+async function findParking(lat,lon){const q='[out:json][timeout:20];nwr(around:900,'+lat+','+lon+')[amenity=parking];out center 40;';
+ const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)throw new Error('http');const j=await r.json();
+ return(j.elements||[]).map(e=>{const la=e.lat!=null?e.lat:(e.center&&e.center.lat),lo=e.lon!=null?e.lon:(e.center&&e.center.lon);if(la==null)return null;const t=e.tags||{};return{name:t.name||t.operator||('موقف سيارات'+(t.parking==='street_side'||t.parking==='lane'?' (على الشارع)':'')),lat:la,lon:lo,dist:hav(lat,lon,la,lo),fee:t.fee==='yes'?'مدفوع':t.fee==='no'?'مجاني':'',cap:t.capacity||''};}).filter(Boolean).sort((a,b)=>a.dist-b.dist).slice(0,6);}
+function placeEditor(init){return new Promise(res=>{init=init||{};const m=document.createElement('div');m.id='modal2';m.style.cssText='position:fixed;inset:0;background:#000a;z-index:80;display:flex;align-items:center;justify-content:center;padding:12px';document.body.appendChild(m);
+ let P=Object.assign({name:'',street:'',num:'',zip:'',city:'',country:'',lat:null,lon:null,maps:'',parking:null,notes:''},init);
+ const F=(id,l,v,ph,ta)=>'<label class="l">'+l+'</label>'+(ta?'<textarea class="in" id="'+id+'" rows="3" dir="auto" placeholder="'+ph+'">'+esc(v||'')+'</textarea>':'<input class="in" id="'+id+'" dir="auto" value="'+esc(v||'')+'" placeholder="'+ph+'">');
+ m.innerHTML='<div class="box" style="background:#fff;color:var(--ink);border-radius:16px;padding:16px;width:100%;max-width:440px;max-height:92vh;overflow:auto;text-align:right"><p><b>📍 عنوان خاص</b></p>'
+  +F('pe_n','الاسم الخاص بهذا الموقع',P.name,'مثال: مستشفى الميرا')
+  +'<label class="l">🔍 بحث ذكي عن العنوان أو المكان</label><input class="in" id="pe_q" dir="auto" placeholder="مثال: Saffraan Almere أو Flevoziekenhuis"><div id="pe_sug" style="border:1px solid #ddd;border-radius:10px;margin-bottom:8px;display:none;overflow:hidden"></div>'
+  +'<div class="grid2"><div>'+F('pe_s','الشارع',P.street,'Hospitaalweg')+'</div><div>'+F('pe_h','الرقم',P.num,'1')+'</div></div>'
+  +'<div class="rowbtn" style="margin:0 0 8px"><button class="btn sm" data-p="auto">✨ تعبئة الباقي تلقائياً</button></div>'
+  +'<div class="grid2"><div>'+F('pe_z','الرمز البريدي',P.zip,'1315 RA')+'</div><div>'+F('pe_c','المدينة',P.city,'Almere')+'</div></div>'
+  +F('pe_k','الدولة',P.country,'Nederland')
+  +F('pe_m','رابط Google Maps (يُنشأ تلقائياً، أو الصق رابطك)',P.maps,'https://maps.google.com/…')
+  +'<div class="rowbtn" style="margin:0 0 8px"><button class="btn sm" data-p="map">🗺 فتح بالخرائط</button><button class="btn sm" data-p="park">🅿️ ابحث عن أقرب موقف سيارات</button></div><div id="pe_pk">'+(P.parking?'<div class="s" style="color:#0f6d63;font-weight:700">🅿️ '+esc(P.parking.name||'')+' ('+(P.parking.dist||'')+' م)</div>':'')+'</div>'
+  +F('pe_t','ملاحظات',P.notes,'أي تفاصيل (الطابق، مدخل، ساعات…)',true)
+  +'<div class="rw" style="display:flex;gap:10px;justify-content:center;margin-top:10px"><button class="btn pri" data-p="ok">حفظ</button><button class="btn" data-p="x">إلغاء</button></div></div>';
+ const $$=id=>m.querySelector('#'+id),st=h=>{$$('pe_pk').innerHTML=h;};
+ const read=()=>{P.name=$$('pe_n').value.trim();P.street=$$('pe_s').value.trim();P.num=$$('pe_h').value.trim();P.zip=$$('pe_z').value.trim();P.city=$$('pe_c').value.trim();P.country=$$('pe_k').value.trim();P.maps=$$('pe_m').value.trim();P.notes=$$('pe_t').value.trim();};
+ const apply=f=>{if(!$$('pe_n').value.trim()&&f.name)$$('pe_n').value=f.name;$$('pe_s').value=f.street;$$('pe_h').value=f.num;$$('pe_z').value=f.zip;$$('pe_c').value=f.city;$$('pe_k').value=f.country;P.lat=f.lat;P.lon=f.lon;P.parking=null;st('');};
+ const sug=$$('pe_sug');let tm=null,list=[];
+ const showList=l=>{list=l;sug.innerHTML=l.length?l.map((f,i)=>'<div class="gsi" data-i="'+i+'" dir="auto"><div class="t">'+esc(f.name||fullAddr(f))+'</div><div class="sn">'+esc(f.name?fullAddr(f):f.disp)+'</div></div>').join(''):'<div class="s" style="padding:8px">لا نتائج</div>';sug.style.display='block';};
+ $$('pe_q').addEventListener('input',()=>{clearTimeout(tm);const q=$$('pe_q').value.trim();if(q.length<3){sug.style.display='none';return;}tm=setTimeout(async()=>{try{showList(await nomSearch(q,5));}catch(e){sug.innerHTML='<div class="s" style="padding:8px;color:#b3261e">تعذّر البحث (يحتاج إنترنت)</div>';sug.style.display='block';}},700);});
+ sug.addEventListener('pointerdown',e=>{const d=e.target.closest('.gsi');if(!d)return;e.preventDefault();apply(list[+d.dataset.i]);sug.style.display='none';$$('pe_q').value='';});
+ m.onclick=async e=>{const b=e.target.closest('[data-p]');if(!b)return;const k=b.dataset.p;
+  if(k==='x'){m.remove();res(null);return;}
+  if(k==='auto'){read();const q=[P.street,P.num,P.city,P.country].filter(Boolean).join(' ');if(!P.street){toast('اكتب اسم الشارع والرقم أولاً');return;}
+   try{b.textContent='جاري البحث…';const l=await nomSearch(q,5);b.textContent='✨ تعبئة الباقي تلقائياً';if(!l.length){toast('لم أجد العنوان');return;}if(l.length===1||P.city){apply(Object.assign({},l[0],{name:''}));toast('تمت التعبئة');}else showList(l);}catch(x){b.textContent='✨ تعبئة الباقي تلقائياً';toast('تعذّر البحث (يحتاج إنترنت)');}return;}
+  if(k==='map'){read();const q=fullAddr(P)||P.name;const u=P.maps||(P.lat!=null?'https://www.google.com/maps/search/?api=1&query='+P.lat+','+P.lon:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q));if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(u);else window.open(u,'_blank');return;}
+  if(k==='park'){read();try{st('<div class="s">جاري البحث…</div>');if(P.lat==null){const l=await nomSearch(fullAddr(P)||P.name,1);if(!l.length){st('<div class="s" style="color:#b3261e">حدّد العنوان أولاً</div>');return;}P.lat=l[0].lat;P.lon=l[0].lon;}
+    const L=await findParking(P.lat,P.lon);if(!L.length){st('<div class="s">لا يوجد موقف سيارات ضمن 900 م</div>');return;}
+    st('<div class="s" style="font-weight:700">اختر الموقف:</div>'+L.map((x,i)=>'<div class="gsi" data-pk="'+i+'" dir="auto"><div class="t">🅿️ '+esc(x.name)+'</div><div class="sn">'+x.dist+' م'+(x.fee?' · '+x.fee:'')+(x.cap?' · '+x.cap+' مكان':'')+'</div></div>').join(''));m._pk=L;}catch(x){st('<div class="s" style="color:#b3261e">تعذّر البحث (يحتاج إنترنت)</div>');}return;}
+  if(k==='ok'){read();if(!P.name&&!P.street){toast('اكتب الاسم أو الشارع');return;}P.address=fullAddr(P);if(!P.name)P.name=P.address;m.remove();res(P);}};
+ m.addEventListener('pointerdown',e=>{const d=e.target.closest('[data-pk]');if(!d||!m._pk)return;e.preventDefault();P.parking=m._pk[+d.dataset.pk];st('<div class="s" style="color:#0f6d63;font-weight:700">✓ تم اختيار: '+esc(P.parking.name)+' ('+P.parking.dist+' م)</div>');});
+ });}
+async function savePlaceObj(P,existing){const o=existing||{id:uid(),t:'place',folder:null,phone:'',web:'',hours:'',photo:false,order:(metaOf('place').length?Math.max(...metaOf('place').map(x=>x.order||0))+1:1),created:Date.now()};
+ Object.assign(o,{name:P.name,street:P.street,num:P.num,zip:P.zip,city:P.city,country:P.country,address:P.address||fullAddr(P),lat:P.lat,lon:P.lon,maps:P.maps,parking:P.parking,notes:P.notes});
+ if(!existing)S.meta.push(o);await putMeta(o);if(o.address)rememberPlace(o.name,o.address,'');return o;}
 /* ---------- voice appointment ---------- */
 const NUMW={واحد:1,واحده:1,اثنين:2,اثنان:2,اتنين:2,ثلاثه:3,تلاته:3,اربعه:4,خمسه:5,سته:6,سبعه:7,ثمانيه:8,تمانيه:8,تسعه:9,عشره:10,عشرين:20,ثلاثين:30};
 const VMON={يناير:1,'كانون':0,شباط:2,فبراير:2,اذار:3,مارس:3,نيسان:4,ابريل:4,ايار:5,مايو:5,حزيران:6,يونيو:6,تموز:7,يوليو:7,اب:8,اغسطس:8,ايلول:9,سبتمبر:9,اكتوبر:10,نوفمبر:11,ديسمبر:12};
@@ -829,7 +877,7 @@ const WD=['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمع
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 function apptsOnRaw(d){return apptsOn(d);}
 function apptsOn(d){const o=[];for(const it of VIS())for(const a of it.appts||[])if(a.date===d)o.push({a,it});return o.sort((x,y)=>(x.a.time||'').localeCompare(y.a.time||''));}
-function apCard(a,it){return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between"><b>'+(a.time||'طوال اليوم')+'</b><span class="chip">'+esc(it.org)+'</span></div><div style="margin-top:6px">'+esc(a.title)+'</div>'+(a.place?'<div class="s maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(a.place)+(a.dept?' — '+esc(a.dept):'')+'</div>':'')+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'</div>';}
+function apCard(a,it){return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between"><b>'+(a.time||'طوال اليوم')+'</b><span class="chip">'+esc(it.org)+'</span></div><div style="margin-top:6px">'+esc(a.title)+'</div>'+(a.place?'<div class="s maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(pDisp(a.place))+(a.dept?' — '+esc(a.dept):'')+'</div>':'')+(a.place?parkLine(a.place):'')+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'</div>';}
 function vCal(){
  S.calM=S.calM||new Date(new Date().getFullYear(),new Date().getMonth(),1);S.calDay=S.calDay||today();
  const m=S.calM,y=m.getFullYear(),mo=m.getMonth(),first=new Date(y,mo,1).getDay(),dim=new Date(y,mo+1,0).getDate();
@@ -860,7 +908,7 @@ function vAppts(){
  h+='<div class="s">تُضاف تلقائياً من أي ورقة فيها موعد</div><div class="sp"></div>';
  if(!up.length)h+='<div class="empty">لا مواعيد قادمة</div>';
  h+=up.map(({a,it})=>{const n=daysTo(a.date);
-  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="'+medSt(a)+'margin:6px 0">'+esc(a.title)+(a.place?' · <span class="maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(a.place)+'</span>'+(a.dept?' — '+esc(a.dept):''):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
+  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="'+medSt(a)+'margin:6px 0">'+esc(a.title)+(a.place?' · <span class="maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(pDisp(a.place))+'</span>'+(a.dept?' — '+esc(a.dept):''):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.place?parkLine(a.place):'')+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
  if(past.length)h+='<h2>مواعيد منتهية</h2>'+past.slice(0,10).map(({a,it})=>'<div class="row" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'"><div class="grow"><div class="t">'+fd(a.date)+' · '+esc(a.title)+'</div><div class="s" dir="auto">'+esc(it.org)+'</div></div></div>').join('');
  return h;}
 /* ---------- maps / favorites / management ---------- */
@@ -900,6 +948,8 @@ function vFav(){const p=mget(S.favId);if(!p)return '<div class="empty">غير م
  return '<div class="fphoto" id="fph0" data-img="'+p.id+'" data-act="'+(p.photo?'favZoom':'favPhoto')+'" data-id="'+p.id+'">'+(p.photo?'':'<span>📷 اضغط لإضافة صورة</span>')+'</div>'
  +'<div class="rowbtn" style="margin:6px 0"><button class="btn sm" data-act="favPhoto" data-id="'+p.id+'">'+(p.photo?'تغيير الصورة':'إضافة صورة')+'</button>'+(p.photo?'<button class="btn sm warn" data-act="favPhotoDel" data-id="'+p.id+'">حذف الصورة</button>':'')+'</div>'
  +fb('name','الاسم','اسم المكان')+fb('city','المدينة','المدينة')+fb('address','العنوان','الشارع والرقم والرمز البريدي')
+ +(p.parking?'<div class="card"><b>🅿️ أقرب موقف: '+esc(p.parking.name||'')+'</b><div class="s">'+(p.parking.dist!=null?p.parking.dist+' م · ':'')+(p.parking.fee||'')+'</div><div class="rowbtn"><button class="btn sm" data-act="parkMap" data-id="'+p.id+'">🗺 افتح الموقف بالخرائط</button></div></div>':'')
+ +'<div class="rowbtn" style="margin:0 0 6px"><button class="btn" data-act="favAdv" data-id="'+p.id+'">✏️ تعديل متقدم (بحث ذكي + موقف سيارات)</button></div>'
  +'<div class="rowbtn" style="margin:0 0 6px"><button class="btn pri" data-act="goMap" data-id="'+p.id+'">🗺 افتح بالخرائط</button><button class="btn" data-act="favFetch" data-id="'+p.id+'">🌐 اجلب / صحّح من الإنترنت</button></div>'
  +fb('phone','رقم الهاتف','+31 …')+(p.phone?'<div class="rowbtn" style="margin:0 0 6px"><button class="btn sm" data-act="favCall" data-id="'+p.id+'">📞 اتصال</button></div>':'')
  +fb('web','الموقع الإلكتروني','https://…')+fb('hours','أوقات الدوام','')+fb('notes','ملاحظات وتفاصيل','اكتب أي تفاصيل تريدها',true)
@@ -1189,6 +1239,8 @@ const acts={
  scanMenu(){scanMenu();},
  favGo(d){S.fv=S.fv||{folder:null,mode:'list',edit:false};S.fv.folder=d.id||null;render();},
  favMode(d){S.fv.mode=d.v;render();},
+ async favAdv(d){const p=mget(d.id);const P=await placeEditor(Object.assign({},p));if(!P)return;await savePlaceObj(P,p);render();toast('تم الحفظ');},
+ parkMap(d){const p=mget(d.id);if(!p||!p.parking)return;const u='https://www.google.com/maps/search/?api=1&query='+p.parking.lat+','+p.parking.lon;if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(u);else window.open(u,'_blank');},
  favEdit(){S.fv.edit=!S.fv.edit;render();},
  async favAddFolder(){const r=await askName('اسم المجلد الجديد','',['إضافة']);if(!r)return;const sib=fvFolders(S.fv.folder);const o={id:uid(),t:'folder',parent:S.fv.folder||null,name:r.v,order:sib.length?Math.max(...sib.map(x=>x.order||0))+1:1,created:Date.now()};S.meta.push(o);await putMeta(o);render();},
  async favAddPlace(){const r=await askName('اسم المكان','',['إضافة']);if(!r)return;const sib=fvPlaces(S.fv.folder);const o={id:uid(),t:'place',folder:S.fv.folder||null,name:r.v,city:'',address:'',phone:'',web:'',hours:'',notes:'',photo:false,order:sib.length?Math.max(...sib.map(x=>x.order||0))+1:1,created:Date.now()};S.meta.push(o);await putMeta(o);S.favId=o.id;S.view='fav';render();},
