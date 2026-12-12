@@ -905,7 +905,7 @@ function render(){
  if(S.view==='review'){app.innerHTML='<div class="page">'+vReview()+'</div>';window.scrollTo(0,0);return;}
  if(wide()){app.innerHTML='<div class="shell"><aside>'+side()+'</aside><main>'+mainHtml()+'</main><section class="detail">'+vDetail(it)+'</section></div>';}
  else if(it){app.innerHTML='<div class="page"><button class="btn sm" data-act="back">‹ رجوع</button><div class="sp"></div>'+vDetail(it)+'</div>';}
- else app.innerHTML='<div class="page">'+mainHtml()+'</div>'+navBar();
+ else app.innerHTML='<div class="page"><button class="btn sm" data-act="toLaunch">‹ رجوع للشاشة الرئيسية</button><div class="sp"></div>'+mainHtml()+'</div>'+navBar();
  if(it)fillPreview(it);}
 async function fillPreview(it){
  const box=$('#pv');if(!box)return;box.innerHTML='';
@@ -955,6 +955,7 @@ const acts={
   Object.assign(a,{date:r.date,time:r.time,title:r.title,place:r.place,dept:r.dept,note:r.note});
   if(!it.nb){it.title=r.title;it.date=r.date;it.year=+r.date.slice(0,4);it.text=r.title+' '+r.place+' '+r.note;}
   sortItems();await putItem(it);scheduleItem(it);S.calDay=r.date;render();toast('تم حفظ التعديل');},
+ toLaunch(){S.view='launch';S.sel=null;render();},
  vBack(){if(S.view==='fav'){S.view='favs';render();return;}if(S.view==='favs'&&S.fv&&S.fv.folder){const c=mget(S.fv.folder);S.fv.folder=c&&c.parent||null;render();return;}S.view=wide()?'home':'launch';render();},
  goFavs(){S.view='favs';S.sel=null;render();},
  goMgmt(){S.view='mgmt';S.sel=null;render();},
