@@ -242,7 +242,7 @@ function analyze(text,fname){
 const OFFS=[2,1,0];
 const CATS={appt:['📅','مواعيد'],bday:['🎂','أعياد ميلاد'],occ:['🎉','مناسبات رسمية']};
 const BDAY_RE=/عيد ميلاد|ميلاد|birthday|verjaardag|jarig|geboortedag|🎂|bday/i;
-const OCC_RE=/feestdag|koningsdag|bevrijdingsdag|nieuwjaar|kerst|pasen|pinksteren|hemelvaart|sinterklaas|bank holiday|public holiday|national day|holiday|عيد الفطر|عيد الاضحى|عيد الأضحى|رمضان|رأس السنة|راس السنة|عطلة رسمية|يوم الاستقلال|المولد النبوي|الاسراء|الإسراء|ليلة القدر|eid|ramadan|عطلة/i;
+const OCC_RE=/christmas|easter|new year|thanksgiving|halloween|valentine|mother.?s day|father.?s day|second day of|good friday|boxing day|tweede kerstdag|eerste kerstdag|oudejaar|feestdag|koningsdag|bevrijdingsdag|nieuwjaar|kerst|pasen|pinksteren|hemelvaart|sinterklaas|bank holiday|public holiday|national day|holiday|عيد الفطر|عيد الاضحى|عيد الأضحى|رمضان|رأس السنة|راس السنة|عطلة رسمية|يوم الاستقلال|المولد النبوي|الاسراء|الإسراء|ليلة القدر|eid|ramadan|عطلة/i;
 const guessCat=t=>BDAY_RE.test(t||'')?'bday':OCC_RE.test(t||'')?'occ':'appt';
 const catOf=a=>a.cat||guessCat(a.title);
 const offsFor=a=>catOf(a)==='appt'?OFFS:[0];
