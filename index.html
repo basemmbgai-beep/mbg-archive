@@ -607,7 +607,7 @@ const gsBox=()=>'<div class="gsw"><div class="search"><svg width="20" height="20
 const searchBox=()=>'<div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5F6B72" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" data-search placeholder="ابحث بالعربي أو الهولندي… مثال: toeslag، ضريبة" value="'+esc(S.f.q)+'"></div>';
 function vHome(){
  const yr=S.f.year||years()[0];const nx=upcoming()[0];
- const docs=VIS().filter(i=>i.year===yr&&i.kind==='doc');const g={};docs.forEach(i=>g[i.org]=(g[i.org]||0)+1);
+ const docs=VIS().filter(i=>i.year===yr&&i.kind==='doc'&&i.org!=='مواعيدي');const g={};docs.forEach(i=>g[i.org]=(g[i.org]||0)+1);
  const inv=VIS().filter(i=>i.kind==='invoice');const cos=new Set(inv.map(i=>i.org)).size;
  let h='<h1>الأرشيف</h1>'+gsBox();
  if(false&&nx){const n=daysTo(nx.a.date);h+='<div class="alert"><b>موعد قريب: '+fs(nx.a.date)+(nx.a.time?' · '+nx.a.time:'')+' ('+dayLbl(n)+')</b>'+esc(nx.a.title)+' – <span dir="ltr">'+esc(nx.it.org)+'</span></div>';}
@@ -615,7 +615,7 @@ function vHome(){
  if(!VIS().length)h+='<div class="empty"><p><b>الأرشيف فاضي</b></p><p>صوّر أول ورقة أو أضف ملف PDF، والبرنامج بيقرأها وبيصنّفها وبيكتشف المواعيد.</p><div class="rowbtn"><button class="btn pri" data-act="scan">مسح ورقة</button><button class="btn" data-act="pick">إضافة ملف</button></div></div>';
  else{
   h+='<h2>الجهات في '+yr+'</h2><div class="grid2">'+(Object.keys(g).sort().map(o=>'<div class="org" data-act="org" data-o="'+esc(o)+'" data-y="'+yr+'"><b>'+esc(o)+'</b><span class="s">'+g[o]+' ملف</span></div>').join('')||'<div class="s">لا ملفات في هذه السنة</div>')+'</div>';
-  h+='<h2>آخر ما أُضيف</h2>'+VIS().slice().sort((a,b)=>b.createdAt-a.createdAt).slice(0,5).map(itemRow).join('');
+  h+='<h2>آخر ما أُضيف</h2>'+VIS().filter(i=>i.org!=='مواعيدي').sort((a,b)=>b.createdAt-a.createdAt).slice(0,5).map(itemRow).join('');
   h+='<div class="row" style="background:var(--acb);border-color:#BFD8D5" data-act="nav" data-v="inv"><div class="grow"><b style="color:var(--ac2)">الفواتير</b></div><span class="s" style="color:var(--ac2)">'+inv.length+' فاتورة · '+cos+' شركات</span></div>';}
  return h;}
 function vList(){
