@@ -610,7 +610,7 @@ function vHome(){
  const docs=VIS().filter(i=>i.year===yr&&i.kind==='doc');const g={};docs.forEach(i=>g[i.org]=(g[i.org]||0)+1);
  const inv=VIS().filter(i=>i.kind==='invoice');const cos=new Set(inv.map(i=>i.org)).size;
  let h='<h1>الأرشيف</h1>'+gsBox();
- if(nx){const n=daysTo(nx.a.date);h+='<div class="alert"><b>موعد قريب: '+fs(nx.a.date)+(nx.a.time?' · '+nx.a.time:'')+' ('+dayLbl(n)+')</b>'+esc(nx.a.title)+' – <span dir="ltr">'+esc(nx.it.org)+'</span></div>';}
+ if(false&&nx){const n=daysTo(nx.a.date);h+='<div class="alert"><b>موعد قريب: '+fs(nx.a.date)+(nx.a.time?' · '+nx.a.time:'')+' ('+dayLbl(n)+')</b>'+esc(nx.a.title)+' – <span dir="ltr">'+esc(nx.it.org)+'</span></div>';}
  h+='<div class="chips">'+years().map(y=>'<span class="pill '+(y===yr?'on':'')+'" data-act="year" data-y="'+y+'">'+y+'</span>').join('')+'</div>';
  if(!VIS().length)h+='<div class="empty"><p><b>الأرشيف فاضي</b></p><p>صوّر أول ورقة أو أضف ملف PDF، والبرنامج بيقرأها وبيصنّفها وبيكتشف المواعيد.</p><div class="rowbtn"><button class="btn pri" data-act="scan">مسح ورقة</button><button class="btn" data-act="pick">إضافة ملف</button></div></div>';
  else{
