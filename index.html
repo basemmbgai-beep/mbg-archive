@@ -306,6 +306,10 @@ async function processFiles(files,source,ocrCs){
    catch(e){warn='تعذّرت قراءة النص (OCR) — يحتاج إنترنت أول مرة. سيُحفظ الملف بدون نص.';}}
  }finally{unbusy();}
  if(!blobs.length){toast('نوع الملف غير مدعوم');return;}
+ if(S.addTo){const it=S.items.find(i=>i.id===S.addTo);S.addTo=null;
+  if(it){try{for(let k=0;k<blobs.length;k++){await putBlob(it.id+':'+((it.nb||1)+k),blobs[k]);}
+   it.mimes=(it.mimes||[]).concat(mimes);it.nb=(it.nb||1)+blobs.length;it.text=((it.text||'')+'\n'+text).trim();it.trans='';await putItem(it);
+   S.sel=it.id;render();toast('تمت الإضافة للملف ('+blobs.length+')');}catch(e){toast('تعذّرت الإضافة: '+e.message);}return;}}
  const a=analyze(text,files[0].name);
  S.review={id:uid(),blobs,mimes,text:text.trim(),title:a.name,subject:a.title,org:a.org,date:a.date,kind:a.kind,source:a.source||source,mailLink:'',appts:a.appts};
  S.view='review';S.sel=null;render();if(warn)toast(warn);}
@@ -488,7 +492,7 @@ function vDetail(it){
  +'<label class="l">اسم الملف</label><div style="display:flex;gap:6px"><input class="in" style="margin:0 0 8px" dir="auto" data-ibind="title" data-id="'+id+'" value="'+esc(it.title)+'"><button class="btn sm" style="margin-top:4px" data-act="sugg" data-id="'+id+'">اقترح اسماً</button></div>'+(it.subject?'<div class="s" style="margin-bottom:6px">عنوان الرسالة الأصلي: <span dir="auto">'+esc(it.subject)+'</span></div>':'')
  +'<div class="grid2"><div><label class="l">الجهة / الشركة</label><input class="in" dir="auto" data-ibind="org" data-id="'+id+'" value="'+esc(it.org)+'"></div><div><label class="l">التاريخ</label><input class="in" type="date" data-ibind="date" data-id="'+id+'" value="'+esc(it.date)+'"></div></div>'
  +'<div class="chips">'+srcChip(it)+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'" data-act="paid" data-id="'+id+'" style="cursor:pointer">'+(it.status==='paid'?'مدفوعة':'مستحقة')+' (اضغط للتبديل)</span>':'')+'</div>'
- +trBlock(it)+'<div class="pv" id="pv"></div>'
+ +trBlock(it)+'<div class="rowbtn"><button class="btn" data-act="addCam" data-id="'+id+'">+ إضافة صفحة بالكاميرا</button><button class="btn" data-act="addFile" data-id="'+id+'">+ إضافة ملف / PDF</button></div><div class="pv" id="pv"></div>'
  +(it.appts&&it.appts.length?it.appts.map((a,i)=>'<div class="card"><div class="appt"><input class="in" type="date" data-ibind="appts.'+i+'.date" data-id="'+id+'" value="'+a.date+'"><input class="in" type="time" data-ibind="appts.'+i+'.time" data-id="'+id+'" value="'+a.time+'"><button class="x" data-act="apDel" data-id="'+id+'" data-i="'+i+'" aria-label="حذف">×</button></div><input class="in" style="margin-top:6px" data-ibind="appts.'+i+'.title" data-id="'+id+'" value="'+esc(a.title)+'"></div>').join(''):'')
  +'<button class="btn sm" data-act="apAdd" data-id="'+id+'">+ إضافة موعد</button>'
  +'<div class="mail"><div class="s">رابط الرسالة الأصلية (اختياري)</div><input class="in" dir="ltr" style="margin-top:6px" placeholder="https://mail.google.com/…" data-ibind="mailLink" data-id="'+id+'" value="'+esc(mail||'')+'">'+(mail?'<button class="btn sm" data-act="mail" data-id="'+id+'">فتح الرسالة ↗</button>':'')+'</div>'
@@ -545,9 +549,9 @@ const acts={
  org(d){S.f={year:+d.y,org:d.o,kind:null,q:''};S.view='list';S.sel=null;render();},
  co(d){S.openCo=S.openCo===d.co?null:d.co;render();},
  open(d){S.sel=d.id;render();},
- scan(){openScan();},snap,scanUndo:undoScan,scanDone:doneScan,scanClose:closeScan,
+ scan(){S.addTo=null;openScan();},addCam(d){S.addTo=d.id;openScan();},addFile(d){S.addTo=d.id;$('#fi').click();},snap,scanUndo:undoScan,scanDone:doneScan,scanClose:closeScan,
  scanGallery(){closeScan();$('#fi').click();},
- pick(){$('#fi').click();},
+ pick(){S.addTo=null;$('#fi').click();},
  rvSugg(){const R=S.review;R.title=suggestName(R.text,clean1(R.org)||'غير مصنّف',R.kind,R.date);render();},
  rvAdd(){S.review.appts.push({id:uid(),date:today(),time:'',title:'موعد'});render();},
  rvDel(d){S.review.appts.splice(+d.i,1);render();},
