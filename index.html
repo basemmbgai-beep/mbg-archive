@@ -130,8 +130,9 @@ const today=()=>{const n=new Date();return n.getFullYear()+'-'+pad(n.getMonth()+
 const D=iso=>{const [y,m,d]=iso.split('-').map(Number);return new Date(y,m-1,d);};
 const fmtL=new Intl.DateTimeFormat('ar-u-nu-latn',{day:'numeric',month:'long',year:'numeric'});
 const fmtS=new Intl.DateTimeFormat('ar-u-nu-latn',{day:'numeric',month:'long'});
-const fd=iso=>iso?fmtL.format(D(iso)):'';
-const fs=iso=>iso?fmtS.format(D(iso)):'';
+const NLM=['Januari','Februari','Maart','April','Mei','Juni','Juli','Augustus','September','Oktober','November','December'];
+const fs=iso=>{if(!iso)return '';const [y,m,d]=iso.split('-').map(Number);return '\u2066'+d+'/'+m+' '+NLM[m-1]+'\u2069';};
+const fd=iso=>{if(!iso)return '';const [y,m,d]=iso.split('-').map(Number);return '\u2066'+d+'/'+m+' '+NLM[m-1]+' '+y+'\u2069';};
 const daysTo=iso=>Math.round((D(iso)-D(today()))/864e5);
 const norm=s=>String(s||'').toLowerCase().normalize('NFKD').replace(/[̀-ًͯ-ٰٟ]/g,'').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
 const clean1=s=>String(s||'').replace(/[\t\r\n]+/g,' ').trim();
@@ -359,7 +360,7 @@ const vLaunch=()=>{const up0=upcoming().filter(x=>catOf(x.a)==='appt');const up=
  +'</div>'
  +'<div class="srow2">'+sm('goNotes','📝','مذكرة',(S.set.notes||[]).length+'')+sm('goTasks','✅','مهمات',(S.set.tasks||[]).filter(t=>!t.done).length+'')+'</div>'
  +'<h2 style="margin:18px 0 8px">'+(up.length?'أقرب موعد · '+fs(up[0].a.date):'المواعيد القادمة')+'</h2>'
- +(up.length?up.slice(0,6).map(({a,it})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin-top:4px" dir="auto">'+esc(a.title||'موعد')+(a.place?' · '+esc(a.place.split('،')[0]):'')+'</div></div>';}).join(''):'<div class="empty">لا توجد مواعيد قادمة</div>')
+ +(up.length?up.slice(0,6).map(({a,it})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="margin-top:4px" dir="auto">'+esc(a.title||'موعد')+(a.place?' · '+esc(a.place.split('،')[0]):'')+'</div></div>';}).join(''):'<div class="empty">لا توجد مواعيد قادمة</div>')
  +'</div>';};
 
 /* ---------- pages order / merged PDF ---------- */
@@ -558,6 +559,7 @@ const srcChip=it=>{const [l,i]=SRC[it.source]||SRC.other;return '<span class="ch
 const years=()=>{const y=[...new Set(VIS().map(i=>i.year))].sort((a,b)=>b-a);const c=new Date().getFullYear();if(!y.includes(c))y.unshift(c);return y;};
 function upcoming(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date>=today())o.push({a,it});}return o.sort((x,y)=>(x.a.date+x.a.time).localeCompare(y.a.date+y.a.time));}
 function pastAppts(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date<today())o.push({a,it});}return o.sort((x,y)=>y.a.date.localeCompare(x.a.date));}
+const dayChip=n=>{const c=n<=1?['#d93025','#fff']:n<=7?['#f39c12','#fff']:n<=31?['#1a73e8','#fff']:null;return '<span class="chip am"'+(c?' style="background:'+c[0]+';color:'+c[1]+';font-weight:700"':'')+'>'+dayLbl(n)+'</span>';};
 const dayLbl=n=>n===0?'اليوم':n===1?'غداً':'بعد '+n+' يوماً';
 function itemRow(it){const nx=(it.appts||[]).filter(a=>a.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0];
  return '<div class="row '+(S.sel===it.id?'on':'')+'" data-act="open" data-id="'+it.id+'"><div class="ico">'+((it.mimes||[])[0]==='application/pdf'?'PDF':'IMG')+'</div><div class="grow"><div class="t" dir="auto">'+(it.lock?'🔒 ':'')+esc(it.title)+'</div><div class="s">'+esc(it.org)+' · '+fd(it.date)+'</div></div><div class="col">'+srcChip(it)+(nx?'<span class="chip am">موعد '+fs(nx.date)+'</span>':'')+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'">'+(it.status==='paid'?'مدفوعة':'مستحقة')+'</span>':'')+'</div></div>';}
@@ -837,7 +839,7 @@ function vAppts(){
  h+='<div class="s">تُضاف تلقائياً من أي ورقة فيها موعد</div><div class="sp"></div>';
  if(!up.length)h+='<div class="empty">لا مواعيد قادمة</div>';
  h+=up.map(({a,it})=>{const n=daysTo(a.date);
-  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin:6px 0">'+esc(a.title)+(a.place?' · <span class="maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(a.place)+'</span>'+(a.dept?' — '+esc(a.dept):''):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
+  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="margin:6px 0">'+esc(a.title)+(a.place?' · <span class="maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(a.place)+'</span>'+(a.dept?' — '+esc(a.dept):''):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
  if(past.length)h+='<h2>مواعيد منتهية</h2>'+past.slice(0,10).map(({a,it})=>'<div class="row" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'"><div class="grow"><div class="t">'+fd(a.date)+' · '+esc(a.title)+'</div><div class="s" dir="auto">'+esc(it.org)+'</div></div></div>').join('');
  return h;}
 /* ---------- maps / favorites / management ---------- */
