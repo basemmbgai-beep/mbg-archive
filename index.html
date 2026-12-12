@@ -669,6 +669,19 @@ function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m
  const showAlts=(alts,msg)=>{found=alts;$('#af_r').innerHTML=(msg?'<div class="s" style="color:#0f6d63;font-weight:700">'+msg+'</div>':'')+(alts.length>1?'<div class="s">أماكن أخرى مشابهة (اضغط لتغيير العنوان):</div>'+alts.slice(1).map((f,i)=>'<div class="gsi" data-g="pick" data-i="'+(i+1)+'" dir="auto">'+esc(f.label)+'</div>').join(''):'');};
  const deptHint=(med)=>{const x=$('#af_x');const dd=deptFromTitle($('#af_t').value);if(dd&&!x.value){x.value=dd;}if(med){x.focus();x.placeholder='أضف رقم القسم أو الغرفة يدوياً';}};
  if(v.alts&&v.alts.length){showAlts(v.alts,'تم جلب العنوان تلقائياً'+(v.med?' — القسم: أضف رقم القسم يدوياً':'')+'');}
+ const pin=$('#af_p');if(pin){const sg=document.createElement('div');sg.id='af_sug';sg.style.cssText='border:1px solid #ddd;border-radius:10px;background:#fff;margin-top:4px;display:none;overflow:hidden';pin.insertAdjacentElement('afterend',sg);
+  const hide=()=>{sg.style.display='none';sg.innerHTML='';};
+  const sugg=()=>{const q=plKey(pin.value);if(!q){hide();return;}const out=[];const seen=new Set();
+   const add=(label,sub,val,star)=>{if(seen.has(val))return;seen.add(val);out.push({label,sub,val,star});};
+   const hit=t=>{const n=plKey(t);return n.startsWith(q)||n.split(' ').some(w=>w.startsWith(q))||n.includes(q);};
+   const rank=[];for(const p of S.set.places||[]){const m=p.keys.some(k=>k.startsWith(q))?0:(p.keys.some(hit)||hit(p.label))?1:-1;if(m>=0)rank.push([m,p]);}
+   rank.sort((x,y)=>x[0]-y[0]);for(const [m,p] of rank)add(p.label,'',p.label,false);
+   for(const p of metaOf('place')){if(hit(p.name||'')||hit(p.address||''))add(p.name||p.address,p.address&&p.name?p.address:'',p.address||p.name,true);}
+   if(!out.length||(out.length===1&&out[0].val===pin.value.trim())){hide();return;}
+   sg.innerHTML=out.slice(0,6).map((o,i)=>'<div class="gsi" data-i="'+i+'" dir="auto"><div class="t">'+(o.star?'⭐ ':'📍 ')+esc(o.label)+'</div>'+(o.sub?'<div class="sn">'+esc(o.sub)+'</div>':'')+'</div>').join('');sg.style.display='block';sg._o=out;};
+  pin.addEventListener('input',sugg);pin.addEventListener('focus',sugg);
+  sg.addEventListener('pointerdown',e=>{const d=e.target.closest('.gsi');if(!d)return;e.preventDefault();const o=sg._o[+d.dataset.i];typed=pin.value;pin.value=o.val;hide();toast('تم اختيار العنوان');});
+  pin.addEventListener('blur',()=>setTimeout(hide,250));}
  const pi=$('#af_p');if(pi)pi.addEventListener('change',()=>{const sp=findPlace(pi.value);if(sp&&sp.label!==pi.value){typed=pi.value;pi.value=sp.label;if(sp.dept&&!$('#af_x').value)$('#af_x').placeholder='آخر مرة هنا: '+sp.dept;toast('تم استخدام العنوان المحفوظ');deptHint(false);return;}
   if(sp||!pi.value.trim())return;typed=pi.value;$('#af_r').innerHTML='<div class="s">جارٍ جلب العنوان…</div>';
   autoFillPlace(pi.value).then(f=>{if(!f){$('#af_r').innerHTML='<div class="s" style="color:#b3261e">لم أجد عنواناً. اكتب اسم المكان بالهولندي أو اللاتيني.</div>';return;}pi.value=f.label;const med=MED.has(f.type)||f.cls==='healthcare';showAlts(f.alts,'تم جلب العنوان تلقائياً'+(med?' — القسم: أضف رقم القسم يدوياً':''));deptHint(med);});});
