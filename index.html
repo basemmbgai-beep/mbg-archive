@@ -347,8 +347,13 @@ window.__bioDone=ok=>{if(GW.bio)GW.bio(ok);};
 let hideAt=0,gating=false;
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){hideAt=Date.now();return;}
  if(hideAt&&Date.now()-hideAt>60000&&!gating){gating=true;S.filesOK=false;S.sel=null;if(!wide())S.view='launch';render();await gate('start');gating=false;}});
+const vNum=v=>(v||'0').split('.').map(Number);
+const newer=(a,b)=>{const x=vNum(a),y=vNum(b);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0);}return false;};
+async function checkUpdate(){try{const r=await fetch('https://raw.githubusercontent.com/basemmbgai-beep/mbg-archive/main/package.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();const v=(j.version||'').split('.').slice(-3);const nv='1.'+String(parseInt(v[2]||0)).padStart(2,'0');
+ S.newVer=newer(nv,VERSION)?nv:'';if(S.view==='launch')render();}catch(e){}}
+const updBtn=()=>S.newVer?'<button class="btn" data-act="doUpdate" style="width:100%;margin:0 0 12px;background:#f5c518;color:#222;border:0;font-weight:700">⬆️ هناك نسخة جديدة — v'+S.newVer+' (اضغط للتحديث)</button>':'';
 const vLaunch=()=>{const up=upcoming().filter(x=>catOf(x.a)==='appt');const sm=(a,ic,t,sub,cls)=>'<button class="sbtn '+(cls||'')+'" data-act="'+a+'"><span class="si">'+ic+'</span><b>'+t+'</b><small>'+sub+'</small></button>';
- return '<div class="launch2"><div class="srow"><div class="sbtn logo"><img src="'+LOGO+'" alt=""></div>'
+ return '<div class="launch2">'+updBtn()+'<div class="srow"><div class="sbtn logo"><img src="'+LOGO+'" alt=""></div>'
  +sm('goFiles','📁','ملفاتي','🔒')+sm('goAppts','📅','مواعيدي',up.length+'')
  +sm('goFavs','⭐','المفضلة',metaOf('place').length+'')+sm('goMgmt','📊','إدارة','📍')+sm('goSet','⚙️','الإعدادات','🔒')
  +'</div>'
@@ -1073,6 +1078,7 @@ const acts={
   Object.assign(a,{date:r.date,time:r.time,title:r.title,cat:r.cat,place:r.place,dept:r.dept,note:r.note});
   if(!it.nb){it.title=r.title;it.date=r.date;it.year=+r.date.slice(0,4);it.text=r.title+' '+r.place+' '+r.note;}
   sortItems();await putItem(it);scheduleItem(it);S.calDay=r.date;render();toast('تم حفظ التعديل');},
+ doUpdate(){const u=(window.__isElectron||/Electron/i.test(navigator.userAgent))?'https://github.com/basemmbgai-beep/mbg-archive/releases/tag/windows':'https://github.com/basemmbgai-beep/mbg-archive/releases/download/apk/mbg-archive.apk';if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(u);else window.open(u,'_blank');},
  apCat(d){S.apf.cat=d.v;render();},
  apPer(d){S.apf.per=d.v;render();},
  toLaunch(){S.view='launch';S.sel=null;render();},
@@ -1238,6 +1244,7 @@ window.__back=()=>{const zz=document.getElementById('zoomimg');if(zz){zz.click()
  await g0;render();autoSync();scheduleAll();tickReminders();setInterval(tickReminders,30000);
  window.__test={apptsFromText,handleCands,parseVoiceAppt,explainDoc,S,analyze,parseDates,remTime,remId,processFiles,scanPage,buildPdf,cvBlob};
 })();
+setTimeout(checkUpdate,2500);setInterval(checkUpdate,3600000);
 </script>
 </body>
 </html>
