@@ -349,11 +349,11 @@ document.addEventListener('visibilitychange',async()=>{if(document.hidden){hideA
  if(hideAt&&Date.now()-hideAt>60000&&!gating){gating=true;S.filesOK=false;S.sel=null;if(!wide())S.view='launch';render();await gate('start');gating=false;}});
 const vNum=v=>(v||'0').split('.').map(Number);
 const newer=(a,b)=>{const x=vNum(a),y=vNum(b);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0);}return false;};
-async function checkUpdate(){try{const r=await fetch('https://raw.githubusercontent.com/basemmbgai-beep/mbg-archive/main/package.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();const v=(j.version||'').split('.').slice(-3);const nv='1.'+String(parseInt(v[2]||0)).padStart(2,'0');
- S.newVer=newer(nv,VERSION)?nv:'';if(S.view==='launch')render();}catch(e){}}
+async function checkUpdate(){try{S.chk='';const r=await fetch('https://raw.githubusercontent.com/basemmbgai-beep/mbg-archive/main/package.json?t='+Date.now(),{cache:'no-store'});if(!r.ok){S.chk='err';return S.chk;}const j=await r.json();const v=(j.version||'').split('.').slice(-3);const nv='1.'+String(parseInt(v[2]||0)).padStart(2,'0');
+ S.newVer=newer(nv,VERSION)?nv:'';S.chk=S.newVer?'new':'ok';if(S.view==='launch')render();}catch(e){S.chk='err';}return S.chk;}
 const updBtn=()=>S.newVer?'<button class="btn" data-act="doUpdate" style="width:100%;margin:0 0 12px;background:#f5c518;color:#222;border:0;font-weight:700">⬆️ هناك نسخة جديدة — v'+S.newVer+' (اضغط للتحديث)</button>':'';
 const vLaunch=()=>{const up0=upcoming().filter(x=>catOf(x.a)==='appt');const up=up0.length?up0.filter(x=>x.a.date===up0[0].a.date):[];const sm=(a,ic,t,sub,cls)=>'<button class="sbtn '+(cls||'')+'" data-act="'+a+'"><span class="si">'+ic+'</span><b>'+t+'</b><small>'+sub+'</small></button>';
- return '<div class="launch2">'+updBtn()+'<div class="srow"><div class="sbtn logo"><img src="'+LOGO+'" alt=""></div>'
+ return '<div class="launch2">'+updBtn()+'<div class="srow"><div class="sbtn logo" data-act="logoTap"><img src="'+LOGO+'" alt=""><small style="color:#fff;opacity:.85;font-size:10px;margin-top:2px">v'+VERSION+'</small></div>'
  +sm('goFiles','📁','ملفاتي','🔒')+sm('goAppts','📅','مواعيدي',up0.length+'')
  +sm('goFavs','⭐','المفضلة',metaOf('place').length+'')+sm('goMgmt','📊','إدارة','📍')+sm('goSet','⚙️','الإعدادات','🔒')
  +'</div>'
@@ -1135,6 +1135,16 @@ const acts={
  doneTask(d){const t=(S.set.tasks||[]).find(x=>x.id===d.id);t.done=nowIso();ntCancel('t',t);saveSet();toast('تمت أرشفة المهمة ✓');render();},
  undoTask(d){const t=(S.set.tasks||[]).find(x=>x.id===d.id);t.done='';ntRemind('t',t);saveSet();S.tk='act';render();},
  async delTask(d){const t=(S.set.tasks||[]).find(x=>x.id===d.id);if(!await ask('حذف هذه المهمة نهائياً؟'))return;ntCancel('t',t);S.set.tasks=S.set.tasks.filter(x=>x!==t);saveSet();render();},
+ logoTap(){const n=Date.now();S.lt=(S.lt&&n-S.lt.t<1200)?{t:n,c:S.lt.c+1}:{t:n,c:1};if(S.lt.c>=3){S.lt=null;acts.aboutApp();}},
+ aboutApp(){const m=$('#modal');m.hidden=false;
+  m.innerHTML='<div class="box" style="text-align:center"><img src="'+LOGO+'" style="width:160px;height:160px;border-radius:28px;object-fit:cover"><h2 style="margin:10px 0 2px">MBG ARCHIVE</h2><div style="font-size:18px;font-weight:700">v'+VERSION+'</div><div class="s" id="ab_s" style="margin:8px 0;min-height:20px">'+(S.newVer?'⬆️ هناك نسخة جديدة v'+S.newVer:'')+'</div>'
+  +'<div class="rw"><button class="btn pri" data-m="chk">🔄 ابحث عن تحديث</button>'+(S.newVer?'<button class="btn" style="background:#f5c518;color:#222;border:0;font-weight:700" data-m="upd">⬆️ حمّل v'+S.newVer+'</button>':'')+'<button class="btn" data-m="x">إغلاق</button></div></div>';
+  m.onclick=async e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;const st=t=>{const x=$('#ab_s');if(x)x.textContent=t;};
+   if(k==='x'){m.hidden=true;return;}
+   if(k==='upd'){acts.doUpdate();return;}
+   if(k==='chk'){st('جاري البحث…');const r=await checkUpdate();
+    if(r==='new'){st('⬆️ هناك نسخة جديدة v'+S.newVer);m.querySelector('.rw').insertAdjacentHTML('afterbegin','<button class="btn" style="background:#f5c518;color:#222;border:0;font-weight:700" data-m="upd">⬆️ حمّل v'+S.newVer+'</button>');}
+    else if(r==='ok')st('✓ أنت على آخر نسخة');else st('تعذّر الفحص، تأكد من الإنترنت');}};},
  apCat(d){S.apf.cat=d.v;render();},
  apPer(d){S.apf.per=d.v;render();},
  toLaunch(){S.view='launch';S.sel=null;render();},
