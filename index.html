@@ -360,7 +360,7 @@ const vLaunch=()=>{const up0=upcoming().filter(x=>catOf(x.a)==='appt');const up=
  +'</div>'
  +'<div class="srow2">'+sm('goNotes','📝','مذكرة',(S.set.notes||[]).length+'')+sm('goTasks','✅','مهمات',(S.set.tasks||[]).filter(t=>!t.done).length+'')+'</div>'
  +'<h2 style="margin:18px 0 8px">'+(up.length?'أقرب موعد · '+fs(up[0].a.date):'المواعيد القادمة')+'</h2>'
- +(up.length?up.slice(0,6).map(({a,it})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="margin-top:4px" dir="auto">'+esc(a.title||'موعد')+(a.place?' · '+esc(a.place.split('،')[0]):'')+'</div></div>';}).join(''):'<div class="empty">لا توجد مواعيد قادمة</div>')
+ +(up.length?up.slice(0,6).map(({a,it})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="margin-top:4px;'+(isMed(a)?'font-weight:800;text-decoration:underline':'')+'" dir="auto">'+esc(a.title||'موعد')+(a.place?' · '+esc(a.place.split('،')[0]):'')+'</div></div>';}).join(''):'<div class="empty">لا توجد مواعيد قادمة</div>')
  +'</div>';};
 
 /* ---------- pages order / merged PDF ---------- */
@@ -559,6 +559,9 @@ const srcChip=it=>{const [l,i]=SRC[it.source]||SRC.other;return '<span class="ch
 const years=()=>{const y=[...new Set(VIS().map(i=>i.year))].sort((a,b)=>b-a);const c=new Date().getFullYear();if(!y.includes(c))y.unshift(c);return y;};
 function upcoming(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date>=today())o.push({a,it});}return o.sort((x,y)=>(x.a.date+x.a.time).localeCompare(y.a.date+y.a.time));}
 function pastAppts(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date<today())o.push({a,it});}return o.sort((x,y)=>y.a.date.localeCompare(x.a.date));}
+const MED_RE=/دكتور|طبيب|طبيبة|مستشفى|عيادة|مركز صحي|صيدلية|اشعة|أشعة|تحليل|dokter|huisarts|arts\b|ziekenhuis|tandarts|gezondheidscentrum|apotheek|fysio|ggz|\bggd\b|kliniek|polikliniek|hospital|clinic|doctor|dentist|physio/i;
+const isMed=a=>MED_RE.test([a.title,a.place,a.dept].join(' '));
+const medSt=a=>isMed(a)?'font-weight:800;text-decoration:underline;':'';
 const dayChip=n=>{const c=n<=1?['#d93025','#fff']:n<=7?['#f39c12','#fff']:n<=31?['#1a73e8','#fff']:null;return '<span class="chip am"'+(c?' style="background:'+c[0]+';color:'+c[1]+';font-weight:700"':'')+'>'+dayLbl(n)+'</span>';};
 const dayLbl=n=>n===0?'اليوم':n===1?'غداً':'بعد '+n+' يوماً';
 function itemRow(it){const nx=(it.appts||[]).filter(a=>a.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0];
@@ -839,7 +842,7 @@ function vAppts(){
  h+='<div class="s">تُضاف تلقائياً من أي ورقة فيها موعد</div><div class="sp"></div>';
  if(!up.length)h+='<div class="empty">لا مواعيد قادمة</div>';
  h+=up.map(({a,it})=>{const n=daysTo(a.date);
-  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="margin:6px 0">'+esc(a.title)+(a.place?' · <span class="maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(a.place)+'</span>'+(a.dept?' — '+esc(a.dept):''):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
+  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="'+medSt(a)+'margin:6px 0">'+esc(a.title)+(a.place?' · <span class="maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(a.place)+'</span>'+(a.dept?' — '+esc(a.dept):''):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
  if(past.length)h+='<h2>مواعيد منتهية</h2>'+past.slice(0,10).map(({a,it})=>'<div class="row" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'"><div class="grow"><div class="t">'+fd(a.date)+' · '+esc(a.title)+'</div><div class="s" dir="auto">'+esc(it.org)+'</div></div></div>').join('');
  return h;}
 /* ---------- maps / favorites / management ---------- */
