@@ -975,7 +975,7 @@ function mgmtData(){
 function vMgmt(){S.mg=S.mg||{sort:'n',open:null};const all=mgmtData();
  const mo=today().slice(0,7),tot=all.reduce((s,x)=>s+x.n,0),thisM=all.reduce((s,x)=>s+x.ev.filter(e=>e.date.startsWith(mo)).length,0);
  const list=all.slice().sort(S.mg.sort==='n'?(a,b)=>b.n-a.n||b.last.localeCompare(a.last):(a,b)=>b.last.localeCompare(a.last));
- let h=vSites()+vAddrs()+'<h1>إدارة</h1><div class="grid2"><div class="card"><div class="s">إجمالي المشاوير والزيارات</div><b style="font-size:26px">'+tot+'</b></div><div class="card"><div class="s">هذا الشهر</div><b style="font-size:26px">'+thisM+'</b></div></div>'
+ let h=vSites()+vAddrs()+vFam()+'<h1>إدارة</h1><div class="grid2"><div class="card"><div class="s">إجمالي المشاوير والزيارات</div><b style="font-size:26px">'+tot+'</b></div><div class="card"><div class="s">هذا الشهر</div><b style="font-size:26px">'+thisM+'</b></div></div>'
  +'<div class="grid2"><div class="card"><div class="s">عدد الأماكن</div><b style="font-size:22px">'+all.length+'</b></div><div class="card"><div class="s">الأكثر زيارة</div><b dir="auto">'+(list[0]?esc(list[0].label)+' ('+list[0].n+')':'—')+'</b></div></div>'
  +'<div class="rowbtn" style="margin:6px 0"><button class="btn sm '+(S.mg.sort==='n'?'pri':'')+'" data-act="mgSort" data-v="n">الأكثر زيارة</button><button class="btn sm '+(S.mg.sort==='d'?'pri':'')+'" data-act="mgSort" data-v="d">الأحدث</button></div>'
  +'<div class="s" style="margin-bottom:8px">يُحسب كل فتح لعنوان بالخرائط من التطبيق مشواراً، وكل زيارة تسجّلها يدوياً، وكل موعد منتهٍ له مكان.</div>';
@@ -1100,7 +1100,7 @@ function vAddr(){const p=mget(S.addrId);if(!p)return '<div class="empty">غير 
  +row('العنوان',p.address||'')+row('المدينة',[p.zip,p.city].filter(Boolean).join(' ')+(p.country?'، '+p.country:''))
  +(p.parking?'<div class="card"><b>🅿️ أقرب موقف: '+esc(p.parking.name||'')+'</b><div class="s">'+(p.parking.dist!=null?p.parking.dist+' م · ':'')+(p.parking.fee||'')+'</div><div class="rowbtn"><button class="btn sm" data-act="parkMap" data-id="'+p.id+'">🗺 افتح الموقف بالخرائط</button></div></div>':'')
  +row('الهاتف',p.phone)+row('الموقع الإلكتروني',p.web)+row('أوقات الدوام',p.hours)+row('ملاحظات',p.notes)
- +'<div class="rowbtn" style="margin-top:8px"><button class="btn pri" data-act="goMap" data-id="'+p.id+'">🗺 افتح بالخرائط</button><button class="btn pri" data-act="addrShare" data-id="'+p.id+'">📤 مشاركة العنوان</button></div>'
+ +'<div class="rowbtn" style="margin-top:8px"><button class="btn pri" data-act="goMap" data-id="'+p.id+'">🗺 افتح بالخرائط</button><button class="btn pri" data-act="addrShare" data-id="'+p.id+'">📤 مشاركة العنوان</button><button class="btn" data-act="famSendPlace" data-id="'+p.id+'">🔗 أرسل لـ Al Graoui Family</button></div>'
  +'<div class="rowbtn"><button class="btn" data-act="favAdv" data-id="'+p.id+'">✏️ تعديل</button><button class="btn warn" data-act="addrDel" data-id="'+p.id+'">🗑 حذف</button></div>';}
 function vAddrs(){const L=metaOf('place').slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
  return '<h2>📍 عناويني</h2><div class="s" style="margin-bottom:6px">أضف عنواناً باسم خاص، وبحث ذكي، ورابط الخرائط، وأقرب موقف سيارات. بيظهر باسمه بالمواعيد.</div>'
@@ -1413,13 +1413,68 @@ window.__back=()=>{const zz=document.getElementById('zoomimg');if(zz){zz.click()
  if(['fav','favs','mgmt','notes','tasks','addr'].includes(S.view)){acts.vBack();return true;}if(!$('#scan').hidden){closeScan();return true;}
  if(S.review){S.review=null;S.view='home';render();return true;}if(S.sel&&!wide()){S.sel=null;render();return true;}if(!wide()&&(S.view==='home'||(S.view==='appts'&&!S.filesOK))){S.filesOK=false;S.view='launch';render();return true;}if(S.view==='launch')return false;if(S.view!=='home'){S.view='home';render();return true;}return false;};
 
+
+/* ---------- ربط مع Al Graoui Family (Firebase) ---------- */
+const FAM={cfg:{apiKey:"AIzaSyAyIdJouEfTdxxsI67sRyET8VsOZCpOAXY",authDomain:"algraoui-family.firebaseapp.com",projectId:"algraoui-family",storageBucket:"algraoui-family.firebasestorage.app",messagingSenderId:"208418186800",appId:"1:208418186800:web:aa47ed41ab461c9dfbaff5"},email:'family@algraoui.com',colors:["#E53935","#FB8C00","#FDD835","#43A047","#00897B","#1E88E5","#3949AB","#8E24AA","#D81B60","#6D4C41","#546E7A","#111827"]};
+async function famInit(){if(S.fdb)return S.fdb;const V='10.12.2';if(!window.firebase){for(const n of['app','auth','firestore'])await loadScript('https://www.gstatic.com/firebasejs/'+V+'/firebase-'+n+'-compat.js');}
+ const app=firebase.apps.find(a=>a.name==='mbgfam')||firebase.initializeApp(FAM.cfg,'mbgfam');S.fauth=app.auth();S.fdb=app.firestore();return S.fdb;}
+function famPassModal(){return new Promise(res=>{const m=$('#modal');m.hidden=false;m.innerHTML='<div class="box"><p><b>🔗 Al Graoui Family</b></p><div class="s">اكتب كلمة سر العائلة بنفسك. ما بتنحفظ بالبرنامج، فقط بيبقى الدخول مفتوحاً على جوالك.</div><input class="in" id="fam_pw" type="password" dir="ltr" autocomplete="current-password"><div class="rw"><button class="btn pri" data-m="ok">دخول</button><button class="btn" data-m="x">إلغاء</button></div></div>';
+ m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v=$('#fam_pw').value;m.hidden=true;res(b.dataset.m==='ok'&&v?v:null);};setTimeout(()=>{const i=$('#fam_pw');if(i)i.focus();},60);});}
+async function famAuth(interactive){try{await famInit();}catch(e){toast('تعذّر تحميل Firebase (يحتاج إنترنت)');return false;}
+ await new Promise(r=>{const u=S.fauth.onAuthStateChanged(()=>{u();r();});});
+ if(S.fauth.currentUser)return true;if(!interactive)return false;const pw=await famPassModal();if(!pw)return false;
+ try{await S.fauth.signInWithEmailAndPassword(FAM.email,pw);S.famSt='متصل ✓';return true;}catch(e){toast(e&&(e.code==='auth/invalid-credential'||e.code==='auth/wrong-password'||e.code==='auth/invalid-login-credentials')?'كلمة سر العائلة غير صحيحة':'تعذّر الدخول: '+((e&&e.code)||''));return false;}}
+function pickMany(title,items,okLabel){return new Promise(res=>{const m=$('#modal');m.hidden=false;
+ m.innerHTML='<div class="box" style="max-height:88vh;overflow:auto;text-align:right"><p><b>'+esc(title)+'</b></p>'+(items.length?'<div class="rowbtn" style="margin:0 0 6px"><button class="btn sm" data-m="all">تحديد الكل</button><button class="btn sm" data-m="none">إلغاء الكل</button></div>'+items.map((x,i)=>'<label class="row" style="gap:8px;align-items:flex-start"><input type="checkbox" data-i="'+i+'"'+(x.on?' checked':'')+'><div class="grow" dir="auto"><b>'+esc(x.label)+'</b>'+(x.sub?'<div class="s">'+esc(x.sub)+'</div>':'')+'</div></label>').join(''):'<div class="empty">لا يوجد شيء</div>')+'<div class="rw"><button class="btn pri" data-m="ok">'+esc(okLabel||'تم')+'</button><button class="btn" data-m="x">إلغاء</button></div></div>';
+ m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;
+  if(k==='all'||k==='none'){m.querySelectorAll('input[type=checkbox]').forEach(c=>c.checked=k==='all');return;}
+  const sel=[...m.querySelectorAll('input[type=checkbox]')].filter(c=>c.checked).map(c=>items[+c.dataset.i].id);m.hidden=true;res(k==='ok'?sel:null);};});}
+const famPlaceDocs=async()=>(await S.fdb.collection('apptPlaces').get()).docs.map(d=>({id:d.id,...d.data()}));
+async function famEnsurePlace(name,address,docs){let ex=docs.find(p=>p.name===name);if(ex){if(address&&ex.address!==address)await S.fdb.doc('apptPlaces/'+ex.id).update({address});return ex;}
+ const np={name,address:address||'',color:FAM.colors[docs.length%FAM.colors.length]};const id='arc_'+uid();await S.fdb.doc('apptPlaces/'+id).set(np);const o={id,...np};docs.push(o);return o;}
+function apptPlaceInfo(a){const p=pObj(a.place);return{name:p&&p.name?p.name:(a.place||a.title),address:p?(p.address||''):(a.place||'')};}
+Object.assign(acts,{
+ async famLogin(){if(await famAuth(true)){toast('تم الدخول');render();}},
+ async famLogout(){try{await famInit();await S.fauth.signOut();}catch(e){}S.famSt='';render();toast('تم تسجيل الخروج');},
+ async famSendAppts(){if(!await famAuth(true))return;S.set.famOut=S.set.famOut||{};
+  const up=upcoming();const items=up.map(({a,it})=>({id:it.id+'|'+a.id,label:fs(a.date)+(a.time?' · '+a.time:'')+' — '+a.title,sub:pDisp(a.place||''),on:!S.set.famOut[a.id]}));
+  const sel=await pickMany('أرسل المواعيد إلى Al Graoui Family',items,'إرسال');if(!sel||!sel.length)return;
+  try{busy('جاري الإرسال…',.3);const docs=await famPlaceDocs();let n=0;
+   for(const k of sel){const [iid,aid]=k.split('|');const it=S.items.find(i=>i.id===iid);const a=it&&(it.appts||[]).find(x=>x.id===aid);if(!a)continue;
+    const pi=apptPlaceInfo(a);await famEnsurePlace(pi.name,pi.address,docs);
+    const notes=[a.title,a.dept,a.note].filter(Boolean).join(' — ');
+    await S.fdb.doc('appts/arc_'+a.id).set({place:pi.name,address:pi.address,notes,time:a.time||'',date:a.date,by:'baba',createdAt:Date.now(),src:'mbg-archive'});S.set.famOut[a.id]=Date.now();n++;}
+   saveSet();unbusy();toast('تم إرسال '+n+' موعد');}catch(e){unbusy();toast('تعذّر الإرسال: '+((e&&e.code)||'خطأ'));}},
+ async famSendPlaces(){if(!await famAuth(true))return;const L=metaOf('place').filter(p=>p.address);
+  const sel=await pickMany('أرسل العناوين إلى Al Graoui Family',L.map(p=>({id:p.id,label:p.name||p.address,sub:p.address,on:true})),'إرسال');if(!sel||!sel.length)return;
+  try{busy('جاري الإرسال…',.3);const docs=await famPlaceDocs();for(const id of sel){const p=mget(id);await famEnsurePlace(p.name||p.address,p.address,docs);}unbusy();toast('تم إرسال '+sel.length+' عنوان');}catch(e){unbusy();toast('تعذّر الإرسال: '+((e&&e.code)||'خطأ'));}},
+ async famSendPlace(d){if(!await famAuth(true))return;const p=mget(d.id);if(!p)return;try{await famEnsurePlace(p.name||p.address,p.address||'',await famPlaceDocs());toast('تم إرسال العنوان');}catch(e){toast('تعذّر الإرسال: '+((e&&e.code)||'خطأ'));}},
+ async famGetAppts(){if(!await famAuth(true))return;S.set.famIn=S.set.famIn||{};
+  try{busy('جاري الجلب…',.3);const sn=await S.fdb.collection('appts').get();unbusy();
+   const L=sn.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.src!=='mbg-archive'&&x.date>=today()&&!S.set.famIn[x.id]).sort((a,b)=>a.date.localeCompare(b.date));
+   const sel=await pickMany('استيراد مواعيد من Al Graoui Family',L.map(x=>({id:x.id,label:fs(x.date)+(x.time?' · '+x.time:'')+' — '+(x.place||''),sub:[x.address,x.notes].filter(Boolean).join(' · '),on:true})),'استيراد');if(!sel||!sel.length)return;
+   let n=0;for(const id of sel){const x=L.find(y=>y.id===id);if(!x)continue;
+    let place=x.address||x.place||'';if(x.address&&x.place&&!pObj(x.address)){const r=parseAddrText(x.address);const P=Object.assign({name:x.place,street:'',num:'',zip:'',city:'',country:'',lat:null,lon:null,maps:'',parking:null,notes:''},r&&r.street!==undefined?r:{street:x.address});P.address=r&&r.street!==undefined?fullAddr(P):x.address;await savePlaceObj(P);place=P.address;}
+    await addApptFromCand({title:x.place||'موعد',date:x.date,time:x.time||'',place,note:x.notes||'',conf:'ok'});S.set.famIn[id]=1;n++;}
+   saveSet();render();toast('تم استيراد '+n+' موعد');}catch(e){unbusy();toast('تعذّر الجلب: '+((e&&e.code)||'خطأ'));}},
+ async famGetPlaces(){if(!await famAuth(true))return;try{busy('جاري الجلب…',.3);const L=(await famPlaceDocs()).filter(p=>p.name&&!pObj(p.name)&&!(p.address&&pObj(p.address)));unbusy();
+   const sel=await pickMany('استيراد عناوين من Al Graoui Family',L.map(p=>({id:p.id,label:p.name,sub:p.address||'',on:true})),'استيراد');if(!sel||!sel.length)return;
+   for(const id of sel){const p=L.find(y=>y.id===id);const r=parseAddrText(p.address||'');const P=Object.assign({name:p.name,street:'',num:'',zip:'',city:'',country:'',lat:null,lon:null,maps:'',parking:null,notes:''},r&&r.street!==undefined?r:{street:p.address||''});P.address=r&&r.street!==undefined?fullAddr(P):(p.address||'');await savePlaceObj(P);}
+   render();toast('تم استيراد '+sel.length+' عنوان');}catch(e){unbusy();toast('تعذّر الجلب: '+((e&&e.code)||'خطأ'));}}
+});
+function vFam(){return '<h2>🔗 Al Graoui Family</h2><div class="s" style="margin-bottom:6px">إرسال المواعيد والعناوين لبرنامج العائلة واستيرادها منه. '+(S.famSt?'<b style="color:#0f6d63">'+S.famSt+'</b>':'')+'</div>'
+ +'<div class="rowbtn"><button class="btn sm" data-act="famSendAppts">⬆️ أرسل مواعيد</button><button class="btn sm" data-act="famSendPlaces">⬆️ أرسل عناوين</button></div>'
+ +'<div class="rowbtn"><button class="btn sm" data-act="famGetAppts">⬇️ استيراد مواعيد</button><button class="btn sm" data-act="famGetPlaces">⬇️ استيراد عناوين</button></div>'
+ +'<div class="rowbtn"><button class="btn sm" data-act="famLogin">🔑 دخول</button><button class="btn sm" data-act="famLogout">خروج</button></div><div class="sp"></div>';}
+
 /* ---------- start ---------- */
 (async function(){
  S.view=wide()?'home':'launch';S.filesOK=false;const g0=gate('start');
  try{await openDB();await loadAll();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){toast('تعذّر فتح التخزين: '+e.message);}
  if(!S.set.gv2){S.set.gv2=1;S.set.synced={};S.set.msync={};saveSet();}
  await g0;render();autoSync();scheduleAll();tickReminders();setInterval(tickReminders,30000);
- window.__test={apptsFromText,handleCands,parseVoiceAppt,explainDoc,S,analyze,parseDates,remTime,remId,processFiles,scanPage,buildPdf,cvBlob};
+ 
+window.__test={apptsFromText,handleCands,parseVoiceAppt,explainDoc,S,analyze,parseDates,remTime,remId,processFiles,scanPage,buildPdf,cvBlob};
 })();
 setTimeout(checkUpdate,2500);setInterval(checkUpdate,3600000);
 </script>
