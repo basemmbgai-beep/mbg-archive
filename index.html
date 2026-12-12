@@ -83,6 +83,10 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 .rowbtn .btn{flex:1}
 .mu{color:var(--mu)} .sp{height:8px}
 @media(max-width:979px){.nav{display:flex}}
+#lockscr{position:fixed;inset:0;z-index:99999;background:#0f6d63;color:#fff;display:flex;align-items:center;justify-content:center}#lockscr[hidden]{display:none}
+#lockscr .lk{text-align:center;width:min(320px,90vw)}#lockscr .lkt{font-size:20px;font-weight:800;margin-bottom:6px}#lockscr .lks{min-height:24px;margin-bottom:14px;opacity:.9}
+#lockscr .dots{display:flex;justify-content:center;gap:12px;margin-bottom:22px}#lockscr .dots i{width:14px;height:14px;border-radius:50%;border:2px solid #fff}#lockscr .dots i.f{background:#fff}
+#lockscr .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#lockscr .pad button{height:62px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font:700 24px inherit;font-family:inherit}#lockscr .pad button:active{background:rgba(255,255,255,.32)}
 </style>
 </head>
 <body>
@@ -95,6 +99,7 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 <div id="busy" hidden><div class="bx"><div id="bt">…</div><div class="pg"><i id="bp"></i></div></div></div>
 <div id="modal" hidden></div>
 <div id="toast"></div>
+<div id="lockscr" hidden></div>
 <input type="file" id="fi" multiple accept="image/*,application/pdf" hidden>
 <script>
 'use strict';
@@ -271,6 +276,39 @@ async function renderPdfInto(box,blob){
  try{await needPdf();const doc=await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;
   for(let i=1;i<=Math.min(doc.numPages,10);i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:2.4});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;}}
  catch(e){box.insertAdjacentHTML('beforeend','<div class="s">تعذّر عرض الـPDF الآن (يحتاج إنترنت أول مرة).</div>');}}
+
+/* ---------- locks: hidden folders, locked files, app PIN ---------- */
+S.unl=new Set();S.set.hid=S.set.hid||{};
+const hidOrg=o=>S.set.hid&&S.set.hid[o]&&!S.unl.has('o:'+o);
+function VIS(){return S.items.filter(it=>!hidOrg(it.org));}
+async function pwHash(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
+ const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:Uint8Array.from(atob(salt),c=>c.charCodeAt(0)),iterations:100000,hash:'SHA-256'},k,256);
+ return btoa(String.fromCharCode(...new Uint8Array(bits)));}
+async function mkLock(pw){const sa=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));return{s:sa,h:await pwHash(pw,sa)};}
+const chkLock=async(l,pw)=>(await pwHash(pw,l.s))===l.h;
+function askPass(msg,again,num){return new Promise(res=>{const m=$('#modal');m.hidden=false;const ia=num?' inputmode="numeric" maxlength="6" pattern="[0-9]*"':'';
+ m.innerHTML='<div class="box"><p>'+esc(msg)+'</p><input class="in" id="pw1" type="password" autocomplete="off"'+ia+' placeholder="'+(num?'6 أرقام':'كلمة السر')+'">'+(again?'<input class="in" id="pw2" type="password" autocomplete="off"'+ia+' placeholder="أعد الكتابة"><div class="s">انتبه: إذا نسيت كلمة السر لا يمكن استرجاعها.</div>':'')+'<div class="rw"><button class="btn pri" data-m="ok">موافق</button><button class="btn" data-m="x">إلغاء</button></div></div>';
+ m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v=$('#pw1').value,v2=again?$('#pw2').value:v;m.hidden=true;if(b.dataset.m==='x'||!v){res(null);return;}if(num&&!/^\d{6}$/.test(v)){toast('يجب أن تكون 6 أرقام');res(null);return;}if(v!==v2){toast('القيمتان غير متطابقتين');res(null);return;}res(v);};
+ setTimeout(()=>{const i=$('#pw1');if(i)i.focus();},60);});}
+const lockedNow=it=>it&&it.lock&&!S.unl.has(it.id);
+/* app lock screen */
+const AL={buf:'',fails:0,until:0,at:Date.now()};
+function showLock(){if(!S.set.pin)return;const el=$('#lockscr');el.hidden=false;AL.buf='';drawLock('');if(S.set.bio&&ANDROID&&ANDROID.canBio&&ANDROID.canBio())setTimeout(tryBio,300);}
+function drawLock(msg){const el=$('#lockscr');
+ el.innerHTML='<div class="lk"><div class="lkt">أرشيف الجهات الرسمية</div><div class="lks">'+esc(msg||'أدخل رمز القفل')+'</div><div class="dots">'+[0,1,2,3,4,5].map(i=>'<i class="'+(i<AL.buf.length?'f':'')+'"></i>').join('')+'</div><div class="pad">'+[1,2,3,4,5,6,7,8,9,'bio',0,'del'].map(k=>k==='bio'?(S.set.bio&&ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button data-k="bio" aria-label="بصمة">☝</button>':'<span></span>'):'<button data-k="'+k+'">'+(k==='del'?'⌫':k)+'</button>').join('')+'</div></div>';}
+async function lockKey(k){
+ if(k==='bio'){tryBio();return;}
+ if(Date.now()<AL.until){drawLock('انتظر '+Math.ceil((AL.until-Date.now())/1000)+' ثانية');return;}
+ if(k==='del')AL.buf=AL.buf.slice(0,-1);else if(AL.buf.length<6)AL.buf+=k;
+ drawLock('');
+ if(AL.buf.length===6){const ok=await chkLock(S.set.pin,AL.buf);AL.buf='';
+  if(ok){AL.fails=0;$('#lockscr').hidden=true;AL.at=Date.now();}
+  else{AL.fails++;if(AL.fails>=5){AL.until=Date.now()+30000;AL.fails=0;}drawLock('الرمز غير صحيح');if(navigator.vibrate)navigator.vibrate(120);}}}
+function tryBio(){if(ANDROID&&ANDROID.bio)ANDROID.bio();}
+window.__bioDone=ok=>{if(ok){$('#lockscr').hidden=true;AL.at=Date.now();AL.fails=0;}else drawLock('تعذّرت البصمة، أدخل الرمز');};
+document.addEventListener('click',e=>{const b=e.target.closest('#lockscr [data-k]');if(b)lockKey(b.dataset.k);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)AL.at=Date.now();else if(S.set.pin&&Date.now()-AL.at>60000)showLock();});
+showLock();
 
 /* ---------- pages order / merged PDF ---------- */
 const PGT={};
@@ -465,27 +503,27 @@ const SVG=(p)=>'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stro
 const IC={env:SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'),gov:SVG('<path d="M3 21h18"/><path d="M5 21V10M9 21V10M15 21V10M19 21V10"/><path d="M2 10l10-6 10 6z"/>'),cam:SVG('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),file:SVG('<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4"/>'),dot:SVG('<circle cx="12" cy="12" r="4"/>')};
 const SRC={camera:['بريد ورقي',IC.cam],file:['ملف',IC.file],mijn:['Mijn Overheid',IC.gov],gmail:['Gmail',IC.env],email:['إيميل',IC.env],other:['أخرى',IC.dot]};
 const srcChip=it=>{const [l,i]=SRC[it.source]||SRC.other;return '<span class="chip '+(it.source==='mijn'||it.source==='gmail'?'ac':'')+'">'+i+'<span '+(it.source==='mijn'?'dir="ltr"':'')+'>'+l+'</span>'+(it.account?' · '+esc(it.account):'')+'</span>';};
-const years=()=>{const y=[...new Set(S.items.map(i=>i.year))].sort((a,b)=>b-a);const c=new Date().getFullYear();if(!y.includes(c))y.unshift(c);return y;};
-function upcoming(){const o=[];for(const it of S.items)for(const a of it.appts||[]){if(a.date>=today())o.push({a,it});}return o.sort((x,y)=>(x.a.date+x.a.time).localeCompare(y.a.date+y.a.time));}
-function pastAppts(){const o=[];for(const it of S.items)for(const a of it.appts||[]){if(a.date<today())o.push({a,it});}return o.sort((x,y)=>y.a.date.localeCompare(x.a.date));}
+const years=()=>{const y=[...new Set(VIS().map(i=>i.year))].sort((a,b)=>b-a);const c=new Date().getFullYear();if(!y.includes(c))y.unshift(c);return y;};
+function upcoming(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date>=today())o.push({a,it});}return o.sort((x,y)=>(x.a.date+x.a.time).localeCompare(y.a.date+y.a.time));}
+function pastAppts(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date<today())o.push({a,it});}return o.sort((x,y)=>y.a.date.localeCompare(x.a.date));}
 const dayLbl=n=>n===0?'اليوم':n===1?'غداً':'بعد '+n+' يوماً';
 function itemRow(it){const nx=(it.appts||[]).filter(a=>a.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0];
- return '<div class="row '+(S.sel===it.id?'on':'')+'" data-act="open" data-id="'+it.id+'"><div class="ico">'+((it.mimes||[])[0]==='application/pdf'?'PDF':'IMG')+'</div><div class="grow"><div class="t" dir="auto">'+esc(it.title)+'</div><div class="s">'+esc(it.org)+' · '+fd(it.date)+'</div></div><div class="col">'+srcChip(it)+(nx?'<span class="chip am">موعد '+fs(nx.date)+'</span>':'')+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'">'+(it.status==='paid'?'مدفوعة':'مستحقة')+'</span>':'')+'</div></div>';}
-function filt(){const q=norm(S.f.q);return S.items.filter(it=>(S.f.year==null||it.year===S.f.year)&&(!S.f.org||it.org===S.f.org)&&(!S.f.kind||it.kind===S.f.kind)&&(!q||norm([it.title,it.org,it.text,it.date].join(' ')).includes(q)));}
+ return '<div class="row '+(S.sel===it.id?'on':'')+'" data-act="open" data-id="'+it.id+'"><div class="ico">'+((it.mimes||[])[0]==='application/pdf'?'PDF':'IMG')+'</div><div class="grow"><div class="t" dir="auto">'+(it.lock?'🔒 ':'')+esc(it.title)+'</div><div class="s">'+esc(it.org)+' · '+fd(it.date)+'</div></div><div class="col">'+srcChip(it)+(nx?'<span class="chip am">موعد '+fs(nx.date)+'</span>':'')+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'">'+(it.status==='paid'?'مدفوعة':'مستحقة')+'</span>':'')+'</div></div>';}
+function filt(){const q=norm(S.f.q);return VIS().filter(it=>(S.f.year==null||it.year===S.f.year)&&(!S.f.org||it.org===S.f.org)&&(!S.f.kind||it.kind===S.f.kind)&&(!q||norm([it.title,it.org,(it.lock&&!S.unl.has(it.id))?'':it.text,it.date].join(' ')).includes(q)));}
 
 /* ---------- views ---------- */
 const searchBox=()=>'<div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5F6B72" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" data-search placeholder="ابحث بالعربي أو الهولندي… مثال: toeslag، ضريبة" value="'+esc(S.f.q)+'"></div>';
 function vHome(){
  const yr=S.f.year||years()[0];const nx=upcoming()[0];
- const docs=S.items.filter(i=>i.year===yr&&i.kind==='doc');const g={};docs.forEach(i=>g[i.org]=(g[i.org]||0)+1);
- const inv=S.items.filter(i=>i.kind==='invoice');const cos=new Set(inv.map(i=>i.org)).size;
+ const docs=VIS().filter(i=>i.year===yr&&i.kind==='doc');const g={};docs.forEach(i=>g[i.org]=(g[i.org]||0)+1);
+ const inv=VIS().filter(i=>i.kind==='invoice');const cos=new Set(inv.map(i=>i.org)).size;
  let h='<h1>الأرشيف</h1>'+searchBox();
  if(nx){const n=daysTo(nx.a.date);h+='<div class="alert"><b>موعد قريب: '+fs(nx.a.date)+(nx.a.time?' · '+nx.a.time:'')+' ('+dayLbl(n)+')</b>'+esc(nx.a.title)+' – <span dir="ltr">'+esc(nx.it.org)+'</span></div>';}
  h+='<div class="chips">'+years().map(y=>'<span class="pill '+(y===yr?'on':'')+'" data-act="year" data-y="'+y+'">'+y+'</span>').join('')+'</div>';
- if(!S.items.length)h+='<div class="empty"><p><b>الأرشيف فاضي</b></p><p>صوّر أول ورقة أو أضف ملف PDF، والبرنامج بيقرأها وبيصنّفها وبيكتشف المواعيد.</p><div class="rowbtn"><button class="btn pri" data-act="scan">مسح ورقة</button><button class="btn" data-act="pick">إضافة ملف</button></div></div>';
+ if(!VIS().length)h+='<div class="empty"><p><b>الأرشيف فاضي</b></p><p>صوّر أول ورقة أو أضف ملف PDF، والبرنامج بيقرأها وبيصنّفها وبيكتشف المواعيد.</p><div class="rowbtn"><button class="btn pri" data-act="scan">مسح ورقة</button><button class="btn" data-act="pick">إضافة ملف</button></div></div>';
  else{
   h+='<h2>الجهات في '+yr+'</h2><div class="grid2">'+(Object.keys(g).sort().map(o=>'<div class="org" data-act="org" data-o="'+esc(o)+'" data-y="'+yr+'"><b>'+esc(o)+'</b><span class="s">'+g[o]+' ملف</span></div>').join('')||'<div class="s">لا ملفات في هذه السنة</div>')+'</div>';
-  h+='<h2>آخر ما أُضيف</h2>'+S.items.slice().sort((a,b)=>b.createdAt-a.createdAt).slice(0,5).map(itemRow).join('');
+  h+='<h2>آخر ما أُضيف</h2>'+VIS().slice().sort((a,b)=>b.createdAt-a.createdAt).slice(0,5).map(itemRow).join('');
   h+='<div class="row" style="background:var(--acb);border-color:#BFD8D5" data-act="nav" data-v="inv"><div class="grow"><b style="color:var(--ac2)">الفواتير</b></div><span class="s" style="color:var(--ac2)">'+inv.length+' فاتورة · '+cos+' شركات</span></div>';}
  return h;}
 function vList(){
@@ -493,7 +531,7 @@ function vList(){
  return '<h1>'+esc(crumb)+'</h1>'+(S.f.org?'<button class="btn sm" data-act="renOrg" data-o="'+esc(S.f.org)+'" data-kind="'+(S.f.kind==='invoice'?'invoice':'doc')+'">✎ إعادة تسمية المجلد</button>':'')+searchBox()+'<div id="results">'+resultsHtml()+'</div>';}
 const resultsHtml=()=>{const r=filt();return r.length?r.map(itemRow).join(''):'<div class="empty">لا نتائج</div>';};
 function vInv(){
- const inv=S.items.filter(i=>i.kind==='invoice');const g={};inv.forEach(i=>(g[i.org]=g[i.org]||[]).push(i));
+ const inv=VIS().filter(i=>i.kind==='invoice');const g={};inv.forEach(i=>(g[i.org]=g[i.org]||[]).push(i));
  let h='<h1>الفواتير</h1><div class="s">كل شركة في ملف لوحدها</div><div class="sp"></div>';
  if(!inv.length)return h+'<div class="empty">ما في فواتير بعد. أي ورقة بيتعرف عليها البرنامج كفاتورة بتنضاف هون تلقائياً.</div>';
  for(const co of Object.keys(g).sort()){const open=S.openCo===co;
@@ -515,12 +553,14 @@ function vSettings(){
  +(ANDROID?'<div class="rowbtn"><button class="btn sm" data-act="battery">استثناء من توفير البطارية</button></div><div class="s" style="margin-top:6px">مهم لوصول التنبيهات في وقتها على أندرويد.</div>':'<div class="s" style="margin-top:6px">على الكمبيوتر التنبيهات تعمل والبرنامج مفتوح أو مصغّر قرب الساعة.</div>')+'</div>'
  +'<div class="card"><b>قراءة الأوراق (OCR)</b><label class="l">اللغات</label><select class="in" data-bind="set.lang" data-after="set"><option value="nld+eng" '+(S.set.lang==='nld+eng'?'selected':'')+'>هولندي + إنجليزي (أسرع)</option><option value="nld+eng+ara" '+(S.set.lang==='nld+eng+ara'?'selected':'')+'>هولندي + إنجليزي + عربي (أبطأ)</option></select><div class="s">القراءة تحتاج إنترنت أول مرة لتحميل ملفات اللغة.</div></div>'
  +'<div class="card"><b>الحسابات (Gmail)</b><div class="s" style="margin-top:6px">ربط الإيميلات وسحب الرسائل الرسمية تلقائياً هو المرحلة الثانية. يحتاج إعداد إذن Google مرة وحدة.</div></div>'
- +'<div class="card"><b>البيانات</b><div class="s">'+S.items.length+' عنصر محفوظ على هذا الجهاز فقط.</div>'+(ANDROID?'':'<div class="rowbtn"><button class="btn sm" data-act="export">نسخة احتياطية</button><button class="btn sm" data-act="import">استعادة</button></div>')+'</div>';}
+ +'<div class="card"><b>قفل البرنامج</b><div class="s">'+(S.set.pin?'القفل مفعّل: يُطلب الرمز عند فتح البرنامج وبعد دقيقة من تركه.':'غير مفعّل.')+'</div><div class="rowbtn">'+(S.set.pin?'<button class="btn" data-act="delPin">إلغاء رمز القفل</button>':'<button class="btn pri" data-act="setPin">تفعيل رمز من 6 أرقام</button>')+(ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button class="btn" data-act="bioToggle">'+(S.set.bio?'☝ إلغاء البصمة':'☝ تفعيل البصمة')+'</button>':'')+'</div></div>'
+ +'<div class="card"><b>الأمان: مجلدات مخفية وملفات مقفلة</b><div class="s">افتح أي ملف ← «إخفاء المجلد بكلمة سر» أو «قفل الملف بكلمة سر».</div><div class="rowbtn"><button class="btn" data-act="openHidden">فتح المجلدات المخفية</button><button class="btn" data-act="relockAll">إعادة الإخفاء والقفل الآن</button></div>'+Object.keys(S.set.hid).filter(o=>S.unl.has('o:'+o)).map(o=>'<div class="s" style="margin-top:6px">مفتوح مؤقتاً: <b>'+esc(o)+'</b> <button class="btn sm" data-act="unhideFolder" data-o="'+esc(o)+'">إلغاء الإخفاء نهائياً</button></div>').join('')+'</div>'
+ +'<div class="card"><b>البيانات</b><div class="s">'+VIS().length+' عنصر محفوظ على هذا الجهاز فقط.</div>'+(ANDROID?'':'<div class="rowbtn"><button class="btn sm" data-act="export">نسخة احتياطية</button><button class="btn sm" data-act="import">استعادة</button></div>')+'</div>';}
 function vReview(){const R=S.review;
  const path=R.kind==='invoice'?'فواتير ‹ '+R.org:(+R.date.slice(0,4)||'')+' ‹ '+R.org;
  return '<h1>تمت قراءة الورقة</h1><div class="s">راجع الحقول وعدّل أي شي غلط قبل الحفظ</div><div class="sp"></div>'
  +'<label class="l">اسم الملف (مقترح تلقائياً من الرسالة)</label><div style="display:flex;gap:6px"><input class="in" style="margin:0 0 8px" dir="auto" data-bind="review.title" value="'+esc(R.title)+'"><button class="btn sm" style="margin-top:4px" data-act="rvSugg">اقترح اسماً</button></div>'+(R.subject?'<div class="s" style="margin-bottom:6px">عنوان الرسالة الأصلي: <span dir="auto">'+esc(R.subject)+'</span></div>':'')
- +'<label class="l">الجهة / الشركة (مكتشفة)</label><input class="in" dir="auto" list="orgs" data-bind="review.org" data-after="path" value="'+esc(R.org)+'"><datalist id="orgs">'+[...new Set([...ORGS.map(o=>o[1]),...S.items.map(i=>i.org)])].map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist>'
+ +'<label class="l">الجهة / الشركة (مكتشفة)</label><input class="in" dir="auto" list="orgs" data-bind="review.org" data-after="path" value="'+esc(R.org)+'"><datalist id="orgs">'+[...new Set([...ORGS.map(o=>o[1]),...VIS().map(i=>i.org)])].map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist>'
  +'<div class="grid2"><div><label class="l">التاريخ</label><input class="in" type="date" data-bind="review.date" data-after="path" value="'+esc(R.date)+'"></div><div><label class="l">النوع</label><select class="in" data-bind="review.kind" data-after="path"><option value="doc" '+(R.kind==='doc'?'selected':'')+'>رسالة / ورقة رسمية</option><option value="invoice" '+(R.kind==='invoice'?'selected':'')+'>فاتورة</option></select></div></div>'
  +'<label class="l">المصدر</label><select class="in" data-bind="review.source">'+Object.entries(SRC).map(([k,v])=>'<option value="'+k+'" '+(R.source===k?'selected':'')+'>'+v[0]+'</option>').join('')+'</select>'
  +'<div class="alert" style="background:var(--acb);color:var(--ac2)" id="path">سيُحفظ في: الأرشيف ‹ '+esc(path)+'</div>'
@@ -534,14 +574,14 @@ function vDetail(it){
  const id=it.id,mail=it.mailLink;
  return '<div class="s">الأرشيف ‹ '+(it.kind==='invoice'?'فواتير':it.year)+' ‹ <span dir="ltr">'+esc(it.org)+'</span></div>'
  +'<label class="l">اسم الملف</label><div style="display:flex;gap:6px"><input class="in" style="margin:0 0 8px" dir="auto" data-ibind="title" data-id="'+id+'" value="'+esc(it.title)+'"><button class="btn sm" style="margin-top:4px" data-act="sugg" data-id="'+id+'">اقترح اسماً</button></div>'+(it.subject?'<div class="s" style="margin-bottom:6px">عنوان الرسالة الأصلي: <span dir="auto">'+esc(it.subject)+'</span></div>':'')
- +'<div class="grid2"><div><label class="l">الجهة / الشركة (اكتب اسماً جديداً لإنشاء مجلد جديد أو اختر موجوداً)</label><input class="in" dir="auto" list="orgs" data-ibind="org" data-id="'+id+'" value="'+esc(it.org)+'"><datalist id="orgs">'+[...new Set(S.items.map(x=>x.org))].map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist></div><div><label class="l">التاريخ</label><input class="in" type="date" data-ibind="date" data-id="'+id+'" value="'+esc(it.date)+'"></div></div>'
+ +'<div class="grid2"><div><label class="l">الجهة / الشركة (اكتب اسماً جديداً لإنشاء مجلد جديد أو اختر موجوداً)</label><input class="in" dir="auto" list="orgs" data-ibind="org" data-id="'+id+'" value="'+esc(it.org)+'"><datalist id="orgs">'+[...new Set(VIS().map(x=>x.org))].map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist></div><div><label class="l">التاريخ</label><input class="in" type="date" data-ibind="date" data-id="'+id+'" value="'+esc(it.date)+'"></div></div>'
  +'<div class="chips">'+srcChip(it)+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'" data-act="paid" data-id="'+id+'" style="cursor:pointer">'+(it.status==='paid'?'مدفوعة':'مستحقة')+' (اضغط للتبديل)</span>':'')+'</div>'
  +trBlock(it)+'<div class="rowbtn"><button class="btn" data-act="addCam" data-id="'+id+'">+ إضافة صفحة بالكاميرا</button><button class="btn" data-act="addFile" data-id="'+id+'">+ إضافة ملف / PDF</button></div>'+pagesBlock(it)+'<div class="pv" id="pv"></div>'
  +(it.appts&&it.appts.length?it.appts.map((a,i)=>'<div class="card"><div class="appt"><input class="in" type="date" data-ibind="appts.'+i+'.date" data-id="'+id+'" value="'+a.date+'"><input class="in" type="time" data-ibind="appts.'+i+'.time" data-id="'+id+'" value="'+a.time+'"><button class="x" data-act="apDel" data-id="'+id+'" data-i="'+i+'" aria-label="حذف">×</button></div><input class="in" style="margin-top:6px" data-ibind="appts.'+i+'.title" data-id="'+id+'" value="'+esc(a.title)+'"></div>').join(''):'')
  +'<button class="btn sm" data-act="apAdd" data-id="'+id+'">+ إضافة موعد</button>'
  +'<div class="mail"><div class="s">رابط الرسالة الأصلية (اختياري)</div><input class="in" dir="ltr" style="margin-top:6px" placeholder="https://mail.google.com/…" data-ibind="mailLink" data-id="'+id+'" value="'+esc(mail||'')+'">'+(mail?'<button class="btn sm" data-act="mail" data-id="'+id+'">فتح الرسالة ↗</button>':'')+'</div>'
  +'<details><summary class="s">النص المقروء</summary><textarea class="in" data-ibind="text" data-id="'+id+'" style="margin-top:8px">'+esc(it.text||'')+'</textarea></details>'
- +'<div class="rowbtn"><button class="btn" data-act="mergeInto" data-id="'+id+'">ضمّ هذا الملف إلى ملف آخر</button>'+(isProt(it)?'<span class="s">🔒 ملفات الإيميل لا تُحذف نهائياً</span>':'<button class="btn warn" data-act="del" data-id="'+id+'">حذف</button>')+'</div>';}
+ +'<div class="rowbtn">'+(it.lock?'<button class="btn" data-act="unlockFile" data-id="'+id+'">🔓 إزالة قفل الملف</button>':'<button class="btn" data-act="lockFile" data-id="'+id+'">🔒 قفل الملف بكلمة سر</button>')+'<button class="btn" data-act="hideFolder" data-o="'+esc(it.org)+'">🙈 إخفاء مجلد «'+esc(it.org)+'» بكلمة سر</button></div><div class="rowbtn"><button class="btn" data-act="mergeInto" data-id="'+id+'">ضمّ هذا الملف إلى ملف آخر</button>'+(isProt(it)?'<span class="s">🔒 ملفات الإيميل لا تُحذف نهائياً</span>':'<button class="btn warn" data-act="del" data-id="'+id+'">حذف</button>')+'</div>';}
 
 /* ---------- render ---------- */
 const wide=()=>innerWidth>=980;
@@ -550,12 +590,12 @@ function side(){
  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><b style="font-size:18px">أرشيف الجهات الرسمية</b></div>'
  +'<button class="btn pri" style="width:100%;margin-bottom:8px" data-act="scan">+ مسح ورقة</button><button class="btn" style="width:100%" data-act="pick">إضافة ملف</button>'
  +'<div class="sp"></div><div class="side-i '+(S.view==='home'?'on':'')+'" data-act="nav" data-v="home"><span>الرئيسية</span></div>'
- +'<div class="side-i '+(S.view==='list'&&!S.f.year&&!S.f.org&&!S.f.kind?'on':'')+'" data-act="all"><span>كل الملفات</span><span class="mu">'+S.items.length+'</span></div>'
+ +'<div class="side-i '+(S.view==='list'&&!S.f.year&&!S.f.org&&!S.f.kind?'on':'')+'" data-act="all"><span>كل الملفات</span><span class="mu">'+VIS().length+'</span></div>'
  +'<div class="side-i '+(S.view==='appts'?'on':'')+'" style="color:var(--am)" data-act="nav" data-v="appts"><span>المواعيد القادمة</span><span>'+upcoming().length+'</span></div>'
- +'<div class="side-i '+(S.view==='inv'?'on':'')+'" data-act="nav" data-v="inv"><span>الفواتير</span><span class="mu">'+S.items.filter(i=>i.kind==='invoice').length+'</span></div>'
+ +'<div class="side-i '+(S.view==='inv'?'on':'')+'" data-act="nav" data-v="inv"><span>الفواتير</span><span class="mu">'+VIS().filter(i=>i.kind==='invoice').length+'</span></div>'
  +'<div class="side-i '+(S.view==='set'?'on':'')+'" data-act="nav" data-v="set"><span>الإعدادات</span></div>'
  +'<div class="side-h">السنوات</div>'
- +ys.map(y=>{const its=S.items.filter(i=>i.year===y&&i.kind==='doc');const g={};its.forEach(i=>g[i.org]=(g[i.org]||0)+1);const open=S.openYears[y]!==false&&(S.openYears[y]||y===ys[0]);
+ +ys.map(y=>{const its=VIS().filter(i=>i.year===y&&i.kind==='doc');const g={};its.forEach(i=>g[i.org]=(g[i.org]||0)+1);const open=S.openYears[y]!==false&&(S.openYears[y]||y===ys[0]);
   return '<div class="side-i" style="font-weight:700" data-act="yr" data-y="'+y+'"><span>'+(open?'▾ ':'▸ ')+y+'</span><span class="mu" style="font-weight:400">'+its.length+'</span></div>'+(open?Object.keys(g).sort().map(o=>'<div class="side-i sub '+(S.f.org===o&&S.f.year===y&&S.view==='list'?'on':'')+'" data-act="org" data-o="'+esc(o)+'" data-y="'+y+'"><span dir="ltr">'+esc(o)+'</span><span class="mu">'+g[o]+'</span></div>').join(''):'');}).join('');}
 function navBar(){const b=(v,l)=>'<button class="'+(S.view===v?'on':'')+'" data-act="nav" data-v="'+v+'">'+l+'</button>';
  return '<div class="nav">'+b('home','الرئيسية')+b('inv','الفواتير')+'<button class="fab" data-act="scan">مسح<br>ورقة</button>'+b('appts','المواعيد')+b('set','الإعدادات')+'</div>';}
@@ -593,7 +633,7 @@ const acts={
  yr(d){const y=+d.y;S.openYears[y]=!(S.openYears[y]!==false&&(S.openYears[y]||y===years()[0]));S.f={year:y,org:null,kind:null,q:''};S.view='list';render();},
  org(d){S.f={year:+d.y,org:d.o,kind:null,q:''};S.view='list';S.sel=null;render();},
  co(d){S.openCo=S.openCo===d.co?null:d.co;render();},
- open(d){S.sel=d.id;render();},
+ async open(d){const it=S.items.find(i=>i.id===d.id);if(lockedNow(it)){const pw=await askPass('هذا الملف مقفل بكلمة سر');if(!pw)return;if(!await chkLock(it.lock,pw)){toast('كلمة السر غير صحيحة');return;}S.unl.add(it.id);}S.sel=d.id;render();},
  scan(){S.addTo=null;openScan();},addCam(d){S.addTo=d.id;openScan();},addFile(d){S.addTo=d.id;$('#fi').click();},snap,scanUndo:undoScan,scanDone:doneScan,scanClose:closeScan,
  scanGallery(){closeScan();$('#fi').click();},
  pick(){S.addTo=null;$('#fi').click();},
@@ -616,6 +656,7 @@ const acts={
   const r=await askName(inv?'اسم الشركة الجديد':'اسم المجلد الجديد',org,scoped?['هذه السنة فقط ('+S.f.year+')','كل السنوات']:['تغيير الاسم']);if(!r)return;
   const onlyYear=scoped&&r.i===0;let n=0;
   for(const it of S.items){if(it.org!==org||(inv!==(it.kind==='invoice')))continue;if(onlyYear&&it.year!==S.f.year)continue;it.org=r.v;await putItem(it);n++;}
+  if(S.set.hid[org]){S.set.hid[r.v]=S.set.hid[org];delete S.set.hid[org];if(S.unl.has('o:'+org)){S.unl.delete('o:'+org);S.unl.add('o:'+r.v);}saveSet();}
   if(S.f.org===org)S.f.org=r.v;if(S.openCo===org)S.openCo=r.v;render();toast('تمت إعادة التسمية ('+n+' ملف)');},
  async pgDel(d){const it=S.items.find(i=>i.id===d.id),i=+d.i,n=it.nb||1;if(isProt(it)||n<2){toast('لا يمكن حذف صفحة من ملف إيميل');return;}
   if(!await ask('حذف هذه الصفحة من الملف؟'))return;
@@ -633,6 +674,15 @@ const acts={
    for(let k=0;k<n;k++)await delBlob(it.id+':'+k);await delItem(it.id);S.items=S.items.filter(x=>x.id!==it.id);S.sel=tg.id;render();toast('تم الضمّ');}
   catch(e){toast('تعذّر الضمّ: '+e.message);}finally{unbusy();}},
  async pgUp(d){const it=S.items.find(i=>i.id===d.id),i=+d.i;await movePage(it,i,i-1);render();},
+ async lockFile(d){const it=S.items.find(i=>i.id===d.id);const pw=await askPass('كلمة سر لقفل هذا الملف (يبقى ظاهراً بالقائمة لكن لا يُفتح إلا بها)',true);if(!pw)return;it.lock=await mkLock(pw);S.unl.add(it.id);await putItem(it);render();toast('تم قفل الملف');},
+ async unlockFile(d){const it=S.items.find(i=>i.id===d.id);const pw=await askPass('أدخل كلمة السر لإزالة القفل');if(!pw)return;if(!await chkLock(it.lock,pw)){toast('كلمة السر غير صحيحة');return;}delete it.lock;await putItem(it);render();toast('أُزيل القفل');},
+ async hideFolder(d){const o=d.o;const pw=await askPass('كلمة سر لإخفاء المجلد «'+o+'» (يختفي كلياً من البرنامج حتى تفتحه بها من الإعدادات)',true);if(!pw)return;S.set.hid[o]=await mkLock(pw);saveSet();S.unl.delete('o:'+o);S.sel=null;S.f.org=null;S.view='home';render();toast('تم إخفاء المجلد');},
+ async openHidden(){const pw=await askPass('أدخل كلمة سر المجلد المخفي');if(!pw)return;let n=0;for(const [o,l] of Object.entries(S.set.hid)){if(await chkLock(l,pw)){S.unl.add('o:'+o);n++;}}render();toast(n?'تم فتح '+n+' مجلد':'كلمة السر غير صحيحة');},
+ relockAll(){S.unl.clear();S.sel=null;S.f.org=null;S.view='home';render();toast('أُعيد الإخفاء والقفل');},
+ async unhideFolder(d){const o=d.o,l=S.set.hid[o];const pw=await askPass('كلمة السر لإلغاء إخفاء «'+o+'» نهائياً');if(!pw)return;if(!await chkLock(l,pw)){toast('كلمة السر غير صحيحة');return;}delete S.set.hid[o];S.unl.delete('o:'+o);saveSet();render();toast('أُلغي الإخفاء');},
+ async setPin(){const pw=await askPass('اختر رمز قفل من 6 أرقام',true,true);if(!pw)return;S.set.pin=await mkLock(pw);saveSet();render();toast('تم تفعيل قفل البرنامج');},
+ async delPin(){const pw=await askPass('أدخل رمز القفل لإلغائه',false,true);if(!pw)return;if(!await chkLock(S.set.pin,pw)){toast('الرمز غير صحيح');return;}delete S.set.pin;S.set.bio=false;saveSet();render();toast('أُلغي قفل البرنامج');},
+ bioToggle(){if(!S.set.pin){toast('فعّل رمز القفل أولاً');return;}S.set.bio=!S.set.bio;saveSet();render();toast(S.set.bio?'تم تفعيل البصمة':'أُلغيت البصمة');},
  async pgDn(d){const it=S.items.find(i=>i.id===d.id),i=+d.i;await movePage(it,i,i+1);render();},
  async pdfDl(d){const it=S.items.find(i=>i.id===d.id);
   try{busy('تجهيز ملف PDF…',.3);const n=it.nb||1;let blob;

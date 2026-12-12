@@ -242,6 +242,35 @@ public class MainActivity extends Activity {
             }
         }
         @JavascriptInterface
+        public boolean canBio() {
+            if (android.os.Build.VERSION.SDK_INT < 28) return false;
+            try {
+                android.hardware.fingerprint.FingerprintManager fm = (android.hardware.fingerprint.FingerprintManager) getSystemService(android.content.Context.FINGERPRINT_SERVICE);
+                return fm != null && fm.isHardwareDetected() && fm.hasEnrolledFingerprints();
+            } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface
+        public void bio() {
+            if (android.os.Build.VERSION.SDK_INT < 28) return;
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        final java.util.concurrent.Executor ex = getMainExecutor();
+                        android.hardware.biometrics.BiometricPrompt bp = new android.hardware.biometrics.BiometricPrompt.Builder(MainActivity.this)
+                            .setTitle("فتح الأرشيف")
+                            .setNegativeButton("استخدم الرمز", ex, new android.content.DialogInterface.OnClickListener() {
+                                public void onClick(android.content.DialogInterface d, int w) { bioJs(false); }
+                            }).build();
+                        bp.authenticate(new android.os.CancellationSignal(), ex, new android.hardware.biometrics.BiometricPrompt.AuthenticationCallback() {
+                            public void onAuthenticationSucceeded(android.hardware.biometrics.BiometricPrompt.AuthenticationResult r) { bioJs(true); }
+                            public void onAuthenticationError(int c, CharSequence m) { bioJs(false); }
+                        });
+                    } catch (Exception e) { bioJs(false); }
+                }
+            });
+        }
+        private void bioJs(boolean ok) { web.evaluateJavascript("window.__bioDone(" + ok + ")", null); }
+        @JavascriptInterface
         public void openUrl(String url) {
             if (url != null && url.startsWith("https://")) {
                 try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url))); } catch (Exception e) { }
