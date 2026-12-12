@@ -16,8 +16,8 @@
     <queries><intent><action android:name="android.speech.RecognitionService"/></intent></queries>
     <application
         android:label="أرشيف الجهات الرسمية"
-        android:icon="@drawable/ic_launcher"
-        android:roundIcon="@drawable/ic_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@style/AppTheme">
