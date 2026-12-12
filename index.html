@@ -962,7 +962,7 @@ function mgmtData(){
 function vMgmt(){S.mg=S.mg||{sort:'n',open:null};const all=mgmtData();
  const mo=today().slice(0,7),tot=all.reduce((s,x)=>s+x.n,0),thisM=all.reduce((s,x)=>s+x.ev.filter(e=>e.date.startsWith(mo)).length,0);
  const list=all.slice().sort(S.mg.sort==='n'?(a,b)=>b.n-a.n||b.last.localeCompare(a.last):(a,b)=>b.last.localeCompare(a.last));
- let h=vSites()+'<h1>إدارة</h1><div class="grid2"><div class="card"><div class="s">إجمالي المشاوير والزيارات</div><b style="font-size:26px">'+tot+'</b></div><div class="card"><div class="s">هذا الشهر</div><b style="font-size:26px">'+thisM+'</b></div></div>'
+ let h=vSites()+vAddrs()+'<h1>إدارة</h1><div class="grid2"><div class="card"><div class="s">إجمالي المشاوير والزيارات</div><b style="font-size:26px">'+tot+'</b></div><div class="card"><div class="s">هذا الشهر</div><b style="font-size:26px">'+thisM+'</b></div></div>'
  +'<div class="grid2"><div class="card"><div class="s">عدد الأماكن</div><b style="font-size:22px">'+all.length+'</b></div><div class="card"><div class="s">الأكثر زيارة</div><b dir="auto">'+(list[0]?esc(list[0].label)+' ('+list[0].n+')':'—')+'</b></div></div>'
  +'<div class="rowbtn" style="margin:6px 0"><button class="btn sm '+(S.mg.sort==='n'?'pri':'')+'" data-act="mgSort" data-v="n">الأكثر زيارة</button><button class="btn sm '+(S.mg.sort==='d'?'pri':'')+'" data-act="mgSort" data-v="d">الأحدث</button></div>'
  +'<div class="s" style="margin-bottom:8px">يُحسب كل فتح لعنوان بالخرائط من التطبيق مشواراً، وكل زيارة تسجّلها يدوياً، وكل موعد منتهٍ له مكان.</div>';
@@ -1079,6 +1079,10 @@ window.__siteFile=(name,fname,mime,b64)=>{try{const bin=atob(b64),u=new Uint8Arr
  S.siteQueue.push(new File([u],nm,{type:mime}));toast('تم سحب ملف: '+nm+' ('+S.siteQueue.length+' بالانتظار)');nextSiteFile();}catch(e){}};
 function nextSiteFile(){if(!S.siteQueue.length||S.view==='review')return;const f=S.siteQueue.shift();processFiles([f],'other');}
 const siteList=()=>S.set.sites||[];
+function vAddrs(){const L=metaOf('place').slice().sort((a,b)=>(a.name||'').localeCompare(b.name||''));
+ return '<h2>📍 عناويني</h2><div class="s" style="margin-bottom:6px">أضف عنواناً باسم خاص، وبحث ذكي، ورابط الخرائط، وأقرب موقف سيارات. بيظهر باسمه بالمواعيد.</div>'
+ +L.map(p=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><div class="grow"><b dir="auto">'+esc(p.name||p.address)+'</b>'+(p.address&&p.address!==p.name?'<div class="s" dir="auto">'+esc(p.address)+'</div>':'')+(p.parking?'<div class="s">🅿️ '+esc(p.parking.name||'')+(p.parking.dist!=null?' · '+p.parking.dist+' م':'')+'</div>':'')+'</div><button class="btn sm pri" data-act="goMap" data-id="'+p.id+'">🗺</button><button class="btn sm" data-act="favAdv" data-id="'+p.id+'">✏️</button><button class="btn sm warn" data-act="favDel" data-id="'+p.id+'">✕</button></div></div>').join('')
+ +'<button class="btn pri" data-act="addrNew">+ عنوان جديد</button><div class="sp"></div>';}
 function vSites(){return '<h2>مواقع وحسابات (مستشفى، جهات…)</h2><div class="s" style="margin-bottom:6px">أضف الموقع، افتحه وسجّل دخولك بنفسك، ثم اضغط «سحب البيانات» لأخذ المواعيد والملفات من الصفحة المفتوحة. كلمات السر ما بتنحفظ بالبرنامج.</div>'
  +siteList().map(x=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><div class="grow"><b dir="auto">'+esc(x.name)+'</b><div class="s" dir="ltr">'+esc(x.url)+'</div></div><button class="btn sm pri" data-act="siteOpen" data-id="'+x.id+'">فتح</button><button class="btn sm" data-act="siteEdit" data-id="'+x.id+'">✏️</button><button class="btn sm warn" data-act="siteDel" data-id="'+x.id+'">✕</button></div></div>').join('')
  +'<button class="btn" data-act="siteAdd">+ إضافة موقع</button><div class="sp"></div>';}
@@ -1239,6 +1243,7 @@ const acts={
  scanMenu(){scanMenu();},
  favGo(d){S.fv=S.fv||{folder:null,mode:'list',edit:false};S.fv.folder=d.id||null;render();},
  favMode(d){S.fv.mode=d.v;render();},
+ async addrNew(){const P=await placeEditor({name:'',street:'',num:''});if(!P)return;await savePlaceObj(P);render();toast('تم حفظ العنوان');},
  async favAdv(d){const p=mget(d.id);const P=await placeEditor(Object.assign({},p));if(!P)return;await savePlaceObj(P,p);render();toast('تم الحفظ');},
  parkMap(d){const p=mget(d.id);if(!p||!p.parking)return;const u='https://www.google.com/maps/search/?api=1&query='+p.parking.lat+','+p.parking.lon;if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(u);else window.open(u,'_blank');},
  favEdit(){S.fv.edit=!S.fv.edit;render();},
