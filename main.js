@@ -25,6 +25,9 @@ function show() { if (!win) create(false); win.show(); win.focus(); }
 app.whenReady().then(() => {
   app.setAppUserModelId('com.mbg.archive');
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb) => cb(['media', 'notifications'].includes(perm)));
+  session.defaultSession.webRequest.onHeadersReceived({ urls: ['https://translate.googleapis.com/*'] }, (d, cb) => {
+    const h = d.responseHeaders; h['Access-Control-Allow-Origin'] = ['*']; cb({ responseHeaders: h });
+  });
   create(process.argv.includes('--hidden'));
   const icon = nativeImage.createFromPath(path.join(__dirname, 'build', 'icon.png')).resize({ width: 16, height: 16 });
   tray = new Tray(icon);

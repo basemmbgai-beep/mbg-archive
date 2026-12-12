@@ -147,8 +147,21 @@ const ORGS=[
  [/eneco/,'Eneco','co'],[/essent/,'Essent','co'],[/greenchoice/,'Greenchoice','co'],[/budget thuis/,'Budget Thuis','co'],
  [/ymere/,'Ymere','co'],[/woningnet/,'WoningNet','co'],[/temu/,'Temu','co'],[/bol\.com/,'Bol','co'],
  [/shellrecharge|shell recharge/,'ShellRecharge','co'],[/coolblue/,'Coolblue','co'],[/amazon/,'Amazon','co'],
- [/waternet/,'Waternet','co'],[/simyo/,'Simyo','co'],[/lebara/,'Lebara','co'],[/youfone/,'Youfone','co']
+ [/waternet/,'Waternet','co'],[/\banwb\b/,'ANWB','co'],[/simyo/,'Simyo','co'],[/lebara/,'Lebara','co'],[/youfone/,'Youfone','co']
 ];
+const TYPES=[[/aanmaning|betalingsachterstand/,'إنذار بالدفع'],[/aanslag/,'تقدير ضريبي'],[/toeslag/,'إعانة'],[/beschikking/,'قرار'],[/herinnering/,'تذكير'],[/uitnodiging/,'دعوة'],[/bezwaar/,'اعتراض'],[/factuur|invoice|\bnota\b/,'فاتورة'],[/polis/,'بوليصة تأمين'],[/afspraak/,'موعد'],[/overeenkomst|contract/,'عقد'],[/verlenging|verlengd/,'تجديد'],[/jaaropgave/,'بيان سنوي'],[/loonstrook|salarisstrook/,'كشف راتب'],[/boete/,'مخالفة'],[/brief|schrijven/,'رسالة']];
+function findAmount(low){
+ let m=low.match(/(?:te betalen|bedrag te voldoen|totaalbedrag|te voldoen)[^\d€]{0,40}(?:€|eur)?\s*(\d{1,3}(?:\.\d{3})*,\d{2})/);
+ if(m)return m[1];
+ const all=[...low.matchAll(/(?:€|eur)\s*(\d{1,3}(?:\.\d{3})*,\d{2})/g)].map(x=>x[1]);
+ if(!all.length)return '';
+ const num=v=>parseFloat(v.replace(/\./g,'').replace(',','.'));
+ return all.sort((a,b)=>num(b)-num(a))[0];}
+function suggestName(text,org,kind,date){
+ const low=(text||'').toLowerCase();
+ const ty=(TYPES.find(([re])=>re.test(low))||[])[1]||(kind==='invoice'?'فاتورة':'رسالة');
+ const amt=(kind==='invoice'||/aanmaning|herinnering|aanslag/.test(low))?findAmount(low):'';
+ return ty+' '+org+(amt?' بمبلغ '+amt+' يورو':'')+' بتاريخ '+date;}
 function parseDates(t){const out=[];let m;
  const push=(y,mo,d,idx)=>{if(y<2000||y>2100||mo<1||mo>12||d<1||d>31)return;out.push({iso:y+'-'+pad(mo)+'-'+pad(d),idx});};
  const r1=/(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4})/g;
@@ -187,7 +200,7 @@ function analyze(text,fname){
   const ti=/bezwaar/.test(c)?'آخر يوم للاعتراض':/afspraak|uitnodiging|gesprek|verwacht|spreekuur|onderzoek|bezoek|zitting/.test(c)?'موعد':/betal|vervaldatum|betaaldatum|inleveren|uiterlijk|uiterste|termijn/.test(c)?'آخر موعد':'موعد';
   appts.push({id:uid(),date:d.iso,time,title:ti});if(appts.length>=5)break;}
  const source=/mijnoverheid|mijn overheid|berichtenbox|digid/.test(low)?'mijn':null;
- return{org,type,kind,title:title.slice(0,90),date,appts,source};}
+ return{org,type,kind,title:title.slice(0,90),name:suggestName(t,org,kind,date),date,appts,source};}
 
 /* ---------- reminders ---------- */
 const OFFS=[2,1,0];
@@ -247,6 +260,35 @@ async function renderPdfInto(box,blob){
   for(let i=1;i<=Math.min(doc.numPages,10);i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:1.4});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;}}
  catch(e){box.insertAdjacentHTML('beforeend','<div class="s">تعذّر عرض الـPDF الآن (يحتاج إنترنت أول مرة).</div>');}}
 
+/* ---------- translation ---------- */
+const TR={};
+window.__trDone=(cb,ok,val)=>{const p=TR[cb];if(!p)return;delete TR[cb];ok?p.res(val):p.rej(new Error(val));};
+function gt(q){
+ if(ANDROID&&typeof ANDROID.translate==='function')return new Promise((res,rej)=>{const id=uid();TR[id]={res,rej};ANDROID.translate(id,q);setTimeout(()=>{if(TR[id]){delete TR[id];rej(new Error('timeout'));}},45000);});
+ return (async()=>{const r=await fetch('https://translate.googleapis.com/translate_a/single',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:'client=gtx&sl=auto&tl=ar&dt=t&q='+encodeURIComponent(q)});
+  if(!r.ok)throw new Error('http '+r.status);const j=await r.json();return j[0].map(x=>x[0]||'').join('');})();}
+async function trTranslate(text,onp){
+ const paras=text.replace(/\r/g,'').split(/\n\s*\n/).map(p=>p.replace(/\s*\n\s*/g,' ').replace(/\s+/g,' ').trim()).filter(Boolean);
+ const chunks=[];let cur='';
+ const push=p=>{while(p.length>1200){let k=p.lastIndexOf('. ',1200);if(k<200)k=1200;chunks.push(p.slice(0,k+1));p=p.slice(k+1).trim();}return p;};
+ for(let p of paras){p=push(p);if(cur&&(cur+'\n\n'+p).length>1200){chunks.push(cur);cur=p;}else cur=cur?cur+'\n\n'+p:p;}
+ if(cur)chunks.push(cur);
+ const out=[];for(let i=0;i<chunks.length;i++){onp&&onp(i/chunks.length);out.push(await gt(chunks[i]));}
+ return out.join('\n\n');}
+async function ensureText(it){
+ if((it.text||'').trim())return;
+ busy('قراءة النص من الملف…',0);let txt='';
+ for(let i=0;i<(it.nb||1);i++){const b=await getBlob(it.id+':'+i);if(!b)continue;
+  if((it.mimes||[])[i]==='application/pdf')txt+='\n'+await pdfText(await b.arrayBuffer(),it.title);
+  else txt+='\n'+await ocrCanvases([await prep(b)],'قراءة الورقة…');}
+ it.text=txt.trim();await putItem(it);}
+function copyText(t){try{navigator.clipboard.writeText(t).then(()=>toast('تم النسخ'),()=>fb());}catch(e){fb();}
+ function fb(){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('تم النسخ');}catch(e){}a.remove();}}
+function trBlock(it){
+ let h='<div class="rowbtn"><button class="btn pri" data-act="translate" data-id="'+it.id+'">'+(it.trans?'إعادة ترجمة الملف':'ترجمة الملف للعربي')+'</button></div>';
+ if(it.trans)h+='<h2>نص الرسالة بالعربي</h2><div class="card" dir="rtl" style="white-space:pre-wrap;line-height:1.9;font-size:16px">'+esc(it.trans)+'</div><div class="rowbtn" style="margin-top:0"><button class="btn sm" data-act="copyTr" data-id="'+it.id+'">نسخ الترجمة</button></div>';
+ return h;}
+
 /* ---------- processing ---------- */
 function busy(t,p){const b=$('#busy');b.hidden=false;$('#bt').textContent=t;$('#bp').style.width=Math.round((p||0)*100)+'%';}
 const unbusy=()=>{$('#busy').hidden=true;};
@@ -265,7 +307,7 @@ async function processFiles(files,source){
  }finally{unbusy();}
  if(!blobs.length){toast('نوع الملف غير مدعوم');return;}
  const a=analyze(text,files[0].name);
- S.review={id:uid(),blobs,mimes,text:text.trim(),title:a.title,org:a.org,date:a.date,kind:a.kind,source:a.source||source,mailLink:'',appts:a.appts};
+ S.review={id:uid(),blobs,mimes,text:text.trim(),title:a.name,subject:a.title,org:a.org,date:a.date,kind:a.kind,source:a.source||source,mailLink:'',appts:a.appts};
  S.view='review';S.sel=null;render();if(warn)toast(warn);}
 
 /* ---------- camera ---------- */
@@ -316,14 +358,14 @@ function vHome(){
  return h;}
 function vList(){
  const crumb=[S.f.year,S.f.org,S.f.kind==='invoice'?'فواتير':null].filter(Boolean).join(' ‹ ')||'كل الملفات';
- return '<h1>'+esc(crumb)+'</h1>'+searchBox()+'<div id="results">'+resultsHtml()+'</div>';}
+ return '<h1>'+esc(crumb)+'</h1>'+(S.f.org?'<button class="btn sm" data-act="renOrg" data-o="'+esc(S.f.org)+'" data-kind="'+(S.f.kind==='invoice'?'invoice':'doc')+'">✎ إعادة تسمية المجلد</button>':'')+searchBox()+'<div id="results">'+resultsHtml()+'</div>';}
 const resultsHtml=()=>{const r=filt();return r.length?r.map(itemRow).join(''):'<div class="empty">لا نتائج</div>';};
 function vInv(){
  const inv=S.items.filter(i=>i.kind==='invoice');const g={};inv.forEach(i=>(g[i.org]=g[i.org]||[]).push(i));
  let h='<h1>الفواتير</h1><div class="s">كل شركة في ملف لوحدها</div><div class="sp"></div>';
  if(!inv.length)return h+'<div class="empty">ما في فواتير بعد. أي ورقة بيتعرف عليها البرنامج كفاتورة بتنضاف هون تلقائياً.</div>';
  for(const co of Object.keys(g).sort()){const open=S.openCo===co;
-  h+='<div class="card" style="padding:0;overflow:hidden"><div class="row" style="margin:0;border:0;border-radius:0;'+(open?'background:var(--acb)':'')+'" data-act="co" data-co="'+esc(co)+'"><b class="grow" dir="ltr" style="text-align:right">'+esc(co)+'</b><span class="s">'+g[co].length+' فاتورة '+(open?'▾':'▸')+'</span></div>'+(open?'<div style="padding:8px">'+g[co].map(itemRow).join('')+'</div>':'')+'</div>';}
+  h+='<div class="card" style="padding:0;overflow:hidden"><div class="row" style="margin:0;border:0;border-radius:0;'+(open?'background:var(--acb)':'')+'" data-act="co" data-co="'+esc(co)+'"><b class="grow" dir="ltr" style="text-align:right">'+esc(co)+'</b><button class="x" style="color:var(--ac);margin-inline-end:6px" data-act="renOrg" data-o="'+esc(co)+'" data-kind="invoice" aria-label="إعادة تسمية">✎</button><span class="s">'+g[co].length+' فاتورة '+(open?'▾':'▸')+'</span></div>'+(open?'<div style="padding:8px">'+g[co].map(itemRow).join('')+'</div>':'')+'</div>';}
  return h;}
 function vAppts(){
  const up=upcoming(),past=pastAppts();
@@ -345,7 +387,7 @@ function vSettings(){
 function vReview(){const R=S.review;
  const path=R.kind==='invoice'?'فواتير ‹ '+R.org:(+R.date.slice(0,4)||'')+' ‹ '+R.org;
  return '<h1>تمت قراءة الورقة</h1><div class="s">راجع الحقول وعدّل أي شي غلط قبل الحفظ</div><div class="sp"></div>'
- +'<label class="l">العنوان</label><input class="in" dir="auto" data-bind="review.title" value="'+esc(R.title)+'">'
+ +'<label class="l">اسم الملف (مقترح تلقائياً من الرسالة)</label><div style="display:flex;gap:6px"><input class="in" style="margin:0 0 8px" dir="auto" data-bind="review.title" value="'+esc(R.title)+'"><button class="btn sm" style="margin-top:4px" data-act="rvSugg">اقترح اسماً</button></div>'+(R.subject?'<div class="s" style="margin-bottom:6px">عنوان الرسالة الأصلي: <span dir="auto">'+esc(R.subject)+'</span></div>':'')
  +'<label class="l">الجهة / الشركة (مكتشفة)</label><input class="in" dir="auto" list="orgs" data-bind="review.org" data-after="path" value="'+esc(R.org)+'"><datalist id="orgs">'+[...new Set([...ORGS.map(o=>o[1]),...S.items.map(i=>i.org)])].map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist>'
  +'<div class="grid2"><div><label class="l">التاريخ</label><input class="in" type="date" data-bind="review.date" data-after="path" value="'+esc(R.date)+'"></div><div><label class="l">النوع</label><select class="in" data-bind="review.kind" data-after="path"><option value="doc" '+(R.kind==='doc'?'selected':'')+'>رسالة / ورقة رسمية</option><option value="invoice" '+(R.kind==='invoice'?'selected':'')+'>فاتورة</option></select></div></div>'
  +'<label class="l">المصدر</label><select class="in" data-bind="review.source">'+Object.entries(SRC).map(([k,v])=>'<option value="'+k+'" '+(R.source===k?'selected':'')+'>'+v[0]+'</option>').join('')+'</select>'
@@ -359,10 +401,10 @@ function vDetail(it){
  if(!it)return '<div class="empty">اختر ملفاً من القائمة</div>';
  const id=it.id,mail=it.mailLink;
  return '<div class="s">الأرشيف ‹ '+(it.kind==='invoice'?'فواتير':it.year)+' ‹ <span dir="ltr">'+esc(it.org)+'</span></div>'
- +'<label class="l">العنوان</label><input class="in" dir="auto" data-ibind="title" data-id="'+id+'" value="'+esc(it.title)+'">'
+ +'<label class="l">اسم الملف</label><div style="display:flex;gap:6px"><input class="in" style="margin:0 0 8px" dir="auto" data-ibind="title" data-id="'+id+'" value="'+esc(it.title)+'"><button class="btn sm" style="margin-top:4px" data-act="sugg" data-id="'+id+'">اقترح اسماً</button></div>'+(it.subject?'<div class="s" style="margin-bottom:6px">عنوان الرسالة الأصلي: <span dir="auto">'+esc(it.subject)+'</span></div>':'')
  +'<div class="grid2"><div><label class="l">الجهة / الشركة</label><input class="in" dir="auto" data-ibind="org" data-id="'+id+'" value="'+esc(it.org)+'"></div><div><label class="l">التاريخ</label><input class="in" type="date" data-ibind="date" data-id="'+id+'" value="'+esc(it.date)+'"></div></div>'
  +'<div class="chips">'+srcChip(it)+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'" data-act="paid" data-id="'+id+'" style="cursor:pointer">'+(it.status==='paid'?'مدفوعة':'مستحقة')+' (اضغط للتبديل)</span>':'')+'</div>'
- +'<div class="pv" id="pv"></div>'
+ +trBlock(it)+'<div class="pv" id="pv"></div>'
  +(it.appts&&it.appts.length?it.appts.map((a,i)=>'<div class="card"><div class="appt"><input class="in" type="date" data-ibind="appts.'+i+'.date" data-id="'+id+'" value="'+a.date+'"><input class="in" type="time" data-ibind="appts.'+i+'.time" data-id="'+id+'" value="'+a.time+'"><button class="x" data-act="apDel" data-id="'+id+'" data-i="'+i+'" aria-label="حذف">×</button></div><input class="in" style="margin-top:6px" data-ibind="appts.'+i+'.title" data-id="'+id+'" value="'+esc(a.title)+'"></div>').join(''):'')
  +'<button class="btn sm" data-act="apAdd" data-id="'+id+'">+ إضافة موعد</button>'
  +'<div class="mail"><div class="s">رابط الرسالة الأصلية (اختياري)</div><input class="in" dir="ltr" style="margin-top:6px" placeholder="https://mail.google.com/…" data-ibind="mailLink" data-id="'+id+'" value="'+esc(mail||'')+'">'+(mail?'<button class="btn sm" data-act="mail" data-id="'+id+'">فتح الرسالة ↗</button>':'')+'</div>'
@@ -405,6 +447,10 @@ function itemEdit(id,path,val){const it=S.items.find(i=>i.id===id);if(!it)return
  putItem(it);scheduleItem(it);render();}
 function setPath(o,p,v){const k=p.split('.');while(k.length>1)o=o[k.shift()];o[k[0]]=v;}
 function ask(msg,ok){return new Promise(res=>{const m=$('#modal');m.hidden=false;m.innerHTML='<div class="box"><p>'+esc(msg)+'</p><div class="rw"><button class="btn warn" data-m="1">'+(ok||'حذف')+'</button><button class="btn" data-m="0">إلغاء</button></div></div>';m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;m.hidden=true;res(b.dataset.m==='1');};});}
+function askName(msg,val,scopes){return new Promise(res=>{const m=$('#modal');m.hidden=false;
+ m.innerHTML='<div class="box"><p>'+esc(msg)+'</p><input class="in" id="mi" dir="auto" value="'+esc(val)+'"><div class="rw" style="flex-wrap:wrap">'+scopes.map((x,i)=>'<button class="btn '+(i===0?'pri':'')+'" data-m="'+i+'">'+x+'</button>').join('')+'<button class="btn" data-m="x">إلغاء</button></div></div>';
+ m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v=($('#mi').value||'').trim();m.hidden=true;res(b.dataset.m==='x'||!v?null:{v,i:+b.dataset.m});};
+ setTimeout(()=>{const i=$('#mi');if(i)i.focus();},60);});}
 const AFTER={set(){saveSet();scheduleAll();},path(){const R=S.review;const p=R.kind==='invoice'?'فواتير ‹ '+R.org:(+R.date.slice(0,4)||'')+' ‹ '+R.org;$('#path').textContent='سيُحفظ في: الأرشيف ‹ '+p;}};
 const acts={
  nav(d){S.view=d.v;S.sel=null;if(d.v==='home'){S.f={year:null,org:null,kind:null,q:''};}render();},
@@ -418,14 +464,26 @@ const acts={
  scan(){openScan();},snap,scanUndo:undoScan,scanDone:doneScan,scanClose:closeScan,
  scanGallery(){closeScan();$('#fi').click();},
  pick(){$('#fi').click();},
+ rvSugg(){const R=S.review;R.title=suggestName(R.text,clean1(R.org)||'غير مصنّف',R.kind,R.date);render();},
  rvAdd(){S.review.appts.push({id:uid(),date:today(),time:'',title:'موعد'});render();},
  rvDel(d){S.review.appts.splice(+d.i,1);render();},
  rvCancel(){S.review=null;S.view='home';render();},
  async rvSave(){const R=S.review;const org=clean1(R.org)||'غير مصنّف';
-  const it={id:R.id,title:clean1(R.title)||'ورقة',org,date:R.date||today(),year:+(R.date||today()).slice(0,4),kind:R.kind,source:R.source,status:R.kind==='invoice'?'due':'',mailLink:R.mailLink||'',text:R.text,mimes:R.mimes,nb:R.blobs.length,appts:R.appts.filter(a=>a.date),account:'',createdAt:Date.now()};
+  const it={id:R.id,title:clean1(R.title)||'ورقة',subject:clean1(R.subject||''),org,date:R.date||today(),year:+(R.date||today()).slice(0,4),kind:R.kind,source:R.source,status:R.kind==='invoice'?'due':'',mailLink:R.mailLink||'',text:R.text,mimes:R.mimes,nb:R.blobs.length,appts:R.appts.filter(a=>a.date),account:'',createdAt:Date.now()};
   try{for(let i=0;i<R.blobs.length;i++)await putBlob(R.id+':'+i,R.blobs[i]);await putItem(it);}catch(e){toast('تعذّر الحفظ: '+e.message);return;}
   S.items.push(it);sortItems();scheduleItem(it);S.review=null;S.sel=it.id;S.view=it.kind==='invoice'?'inv':'home';if(it.kind==='invoice')S.openCo=it.org;
   render();toast('تم الحفظ'+(it.appts.length?' وأُضيف '+it.appts.length+' موعد مع التنبيهات':''));},
+ sugg(d){const it=S.items.find(i=>i.id===d.id);it.title=suggestName(it.text,it.org,it.kind,it.date);putItem(it);render();toast('الاسم المقترح: '+it.title);},
+ copyTr(d){copyText(S.items.find(i=>i.id===d.id).trans);},
+ async translate(d){const it=S.items.find(i=>i.id===d.id);
+  try{busy('جارٍ الترجمة للعربية…',0);await ensureText(it);if(!(it.text||'').trim())throw new Error('لا يوجد نص مقروء في الملف');
+   it.trans=await trTranslate(it.text,p=>busy('جارٍ الترجمة للعربية…',p));await putItem(it);}
+  catch(e){toast('تعذّرت الترجمة: '+(e.message||e)+' — تحتاج إنترنت');}finally{unbusy();}render();},
+ async renOrg(d){const org=d.o,inv=d.kind==='invoice';const scoped=!inv&&S.f.year;
+  const r=await askName(inv?'اسم الشركة الجديد':'اسم المجلد الجديد',org,scoped?['هذه السنة فقط ('+S.f.year+')','كل السنوات']:['تغيير الاسم']);if(!r)return;
+  const onlyYear=scoped&&r.i===0;let n=0;
+  for(const it of S.items){if(it.org!==org||(inv!==(it.kind==='invoice')))continue;if(onlyYear&&it.year!==S.f.year)continue;it.org=r.v;await putItem(it);n++;}
+  if(S.f.org===org)S.f.org=r.v;if(S.openCo===org)S.openCo=r.v;render();toast('تمت إعادة التسمية ('+n+' ملف)');},
  paid(d){const it=S.items.find(i=>i.id===d.id);it.status=it.status==='paid'?'due':'paid';putItem(it);render();},
  async del(d){if(!await ask('حذف هذا الملف نهائياً من الأرشيف؟'))return;const it=S.items.find(i=>i.id===d.id);(it.appts||[]).forEach(cancelAppt);
   for(let i=0;i<(it.nb||1);i++)await delBlob(it.id+':'+i);await delItem(it.id);S.items=S.items.filter(i=>i.id!==it.id);S.sel=null;render();toast('تم الحذف');},

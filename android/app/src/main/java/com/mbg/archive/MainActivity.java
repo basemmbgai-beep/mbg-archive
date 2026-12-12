@@ -22,6 +22,14 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.webkit.WebViewAssetLoader;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -166,6 +174,46 @@ public class MainActivity extends Activity {
                 public void run() {
                     try { startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)); } catch (Exception e) { }
                 }
+            });
+        }
+        @JavascriptInterface
+        public void translate(final String cb, final String text) {
+            new Thread(new Runnable() {
+                public void run() {
+                    try {
+                        URL u = new URL("https://translate.googleapis.com/translate_a/single");
+                        HttpURLConnection c = (HttpURLConnection) u.openConnection();
+                        c.setRequestMethod("POST");
+                        c.setConnectTimeout(15000);
+                        c.setReadTimeout(30000);
+                        c.setDoOutput(true);
+                        c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+                        c.setRequestProperty("User-Agent", "Mozilla/5.0");
+                        String body = "client=gtx&sl=auto&tl=ar&dt=t&q=" + URLEncoder.encode(text, "UTF-8");
+                        OutputStream o = c.getOutputStream();
+                        o.write(body.getBytes("UTF-8"));
+                        o.close();
+                        int code = c.getResponseCode();
+                        if (code >= 400) throw new Exception("http " + code);
+                        InputStream in = c.getInputStream();
+                        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                        byte[] buf = new byte[4096];
+                        int n;
+                        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                        JSONArray arr = new JSONArray(bo.toString("UTF-8")).getJSONArray(0);
+                        StringBuilder sb = new StringBuilder();
+                        for (int i = 0; i < arr.length(); i++) sb.append(arr.getJSONArray(i).optString(0, ""));
+                        sendTr(cb, true, sb.toString());
+                    } catch (Exception e) {
+                        sendTr(cb, false, String.valueOf(e.getMessage()));
+                    }
+                }
+            }).start();
+        }
+        private void sendTr(String cb, boolean ok, String val) {
+            final String js = "window.__trDone(" + JSONObject.quote(cb) + "," + ok + "," + JSONObject.quote(val) + ")";
+            runOnUiThread(new Runnable() {
+                public void run() { web.evaluateJavascript(js, null); }
             });
         }
         @JavascriptInterface
