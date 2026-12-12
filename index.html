@@ -825,18 +825,22 @@ function pickFolder(msg,opts,cur){return new Promise(res=>{const m=$('#modal');m
 
 /* ---------- GitHub online copy ---------- */
 const GH=()=>S.set.gh||{};
-async function ghApi(path,method,body){const g=GH();const r=await fetch('https://api.github.com/repos/'+g.repo+'/contents/'+path,{method:method||'GET',headers:{Authorization:'Bearer '+g.token,Accept:'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});return r;}
+async function ghApi(path,method,body){const g=GH();const r=await fetch('https://api.github.com/repos/'+g.repo+'/contents/'+path.split('?')[0].split('/').map(encodeURIComponent).join('/')+(path.includes('?')?'?'+path.split('?')[1]:''),{method:method||'GET',headers:{Authorization:'Bearer '+g.token,Accept:'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});return r;}
 const b64=async b=>{const buf=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=0x8000)s+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));return btoa(s);};
 const b64s=t=>btoa(unescape(encodeURIComponent(t)));
 async function ghPut(path,content){let sha;const g=await ghApi(path+'?t='+Date.now());if(g.ok)sha=(await g.json()).sha;const r=await ghApi(path,'PUT',{message:'mbg backup',content,sha});if(!r.ok)throw new Error(r.status+' '+path);}
 const metaKey=it=>JSON.stringify(it);
+const safeN=t=>String(t||'').replace(/[\\\/:*?"<>|#%\n\r]+/g,' ').replace(/\s+/g,' ').trim().slice(0,60)||'ملف';
+const extOf=m=>m==='application/pdf'?'.pdf':/png/.test(m||'')?'.png':/webp/.test(m||'')?'.webp':'.jpg';
+function ghBase(it){S.set.gpath=S.set.gpath||{};if(!S.set.gpath[it.id]){S.set.gpath[it.id]='mbg/'+(it.kind==='invoice'?'فواتير':it.year)+'/'+safeN(it.org)+'/'+safeN(it.title)+' ('+it.id.slice(-4)+')';saveSet();}return S.set.gpath[it.id];}
+const ghFile=(it,i)=>ghBase(it)+'/'+safeN(it.title)+((it.nb||1)>1?' - '+(i+1):'')+extOf((it.mimes||[])[i]);
 let _autoT=0,_autoRun=false;
 function autoSync(){const g=GH();if(!g.auto||!g.repo||!g.token)return;clearTimeout(_autoT);_autoT=setTimeout(runAuto,4000);}
 async function runAuto(){if(_autoRun||!navigator.onLine)return;const g=GH();if(!g.auto||!g.repo||!g.token)return;_autoRun=true;
  S.set.synced=S.set.synced||{};S.set.msync=S.set.msync||{};let n=0,err=0;
  try{for(const it of S.items){const k=metaKey(it);if(S.set.synced[it.id]&&S.set.msync[it.id]===k)continue;
-   if(!S.set.synced[it.id])for(let i=0;i<(it.nb||0);i++){const b=await getBlob(it.id+':'+i);if(b)await ghPut('mbg/'+it.id+'/'+i,await b64(b));}
-   await ghPut('mbg/'+it.id+'/meta.json',b64s(k));S.set.synced[it.id]=1;S.set.msync[it.id]=k;saveSet();n++;}
+   if(!S.set.synced[it.id])for(let i=0;i<(it.nb||0);i++){const b=await getBlob(it.id+':'+i);if(b)await ghPut(ghFile(it,i),await b64(b));}
+   await ghPut(ghBase(it)+'/معلومات.json',b64s(k));S.set.synced[it.id]=1;S.set.msync[it.id]=k;saveSet();n++;}
   S.set.lastSync=Date.now();saveSet();}
  catch(e){err=1;S.set.syncErr=String(e.message||e);saveSet();}
  _autoRun=false;if(err)toast('تعذّر الرفع التلقائي، سيُعاد لاحقاً');else if(n)toast('رُفعت نسخة أونلاين ('+n+')');if(S.view==='set')render();}
@@ -845,8 +849,8 @@ async function ghSync(){const g=GH();if(!g.repo||!g.token){toast('أدخل ال�
  S.set.synced=S.set.synced||{};const todo=S.items.filter(i=>!S.set.synced[i.id]);let n=0;
  try{for(const it of todo){busy('رفع النسخة الأونلاين… '+(++n)+'/'+todo.length,n/todo.length);
    const {text,...meta}=it;
-   for(let i=0;i<(it.nb||0);i++){const b=await getBlob(it.id+':'+i);if(b)await ghPut('mbg/'+it.id+'/'+i,await b64(b));}
-   await ghPut('mbg/'+it.id+'/meta.json',b64s(JSON.stringify(it)));S.set.synced[it.id]=1;(S.set.msync=S.set.msync||{})[it.id]=metaKey(it);saveSet();}
+   for(let i=0;i<(it.nb||0);i++){const b=await getBlob(it.id+':'+i);if(b)await ghPut(ghFile(it,i),await b64(b));}
+   await ghPut(ghBase(it)+'/معلومات.json',b64s(JSON.stringify(it)));S.set.synced[it.id]=1;(S.set.msync=S.set.msync||{})[it.id]=metaKey(it);saveSet();}
   unbusy();toast('تم رفع '+todo.length+' ملف (لا يُحذف شيء أونلاين أبداً)');}
  catch(e){unbusy();toast('تعذّر الرفع: '+e.message);}render();}
 function vSettings(){
@@ -1114,6 +1118,7 @@ window.__back=()=>{if(!$('#modal').hidden){$('#modal').hidden=true;return true;}
 (async function(){
  S.view=wide()?'home':'launch';S.filesOK=false;const g0=gate('start');
  try{await openDB();await loadAll();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){toast('تعذّر فتح التخزين: '+e.message);}
+ if(!S.set.gv2){S.set.gv2=1;S.set.synced={};S.set.msync={};saveSet();}
  await g0;render();autoSync();scheduleAll();tickReminders();setInterval(tickReminders,30000);
  window.__test={parseVoiceAppt,explainDoc,S,analyze,parseDates,remTime,remId,processFiles,scanPage,buildPdf,cvBlob};
 })();
