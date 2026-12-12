@@ -718,12 +718,19 @@ const fullAddr=o=>{const l1=[o.street,o.num].filter(Boolean).join(' ');const l2=
 async function findParking(lat,lon){const q='[out:json][timeout:20];nwr(around:900,'+lat+','+lon+')[amenity=parking];out center 40;';
  const r=await fetch('https://overpass-api.de/api/interpreter',{method:'POST',body:'data='+encodeURIComponent(q),headers:{'Content-Type':'application/x-www-form-urlencoded'}});if(!r.ok)throw new Error('http');const j=await r.json();
  return(j.elements||[]).map(e=>{const la=e.lat!=null?e.lat:(e.center&&e.center.lat),lo=e.lon!=null?e.lon:(e.center&&e.center.lon);if(la==null)return null;const t=e.tags||{};return{name:t.name||t.operator||('موقف سيارات'+(t.parking==='street_side'||t.parking==='lane'?' (على الشارع)':'')),lat:la,lon:lo,dist:hav(lat,lon,la,lo),fee:t.fee==='yes'?'مدفوع':t.fee==='no'?'مجاني':'',cap:t.capacity||''};}).filter(Boolean).sort((a,b)=>a.dist-b.dist).slice(0,6);}
+function parseAddrText(t){t=String(t||'').trim();if(!t)return null;
+ if(/^https?:\/\//i.test(t)){let q='',lat=null,lon=null;try{const u=new URL(t);q=u.searchParams.get('q')||u.searchParams.get('query')||u.searchParams.get('destination')||'';const m=u.pathname.match(/\/place\/([^/]+)/);if(!q&&m)q=decodeURIComponent(m[1].replace(/\+/g,' '));const c=t.match(/@(-?\d+\.\d+),(-?\d+\.\d+)/)||q.match(/^(-?\d+\.\d+),\s*(-?\d+\.\d+)$/);if(c){lat=+c[1];lon=+c[2];if(/^-?\d/.test(q))q='';}}catch(e){}
+  return{link:t,q,lat,lon};}
+ const one=t.replace(/\s*\n+\s*/g,', ').replace(/\s+/g,' ');
+ const m=one.match(/^(.*?)[,\s]+(\d{4}\s?[A-Za-z]{2})\s*,?\s+([^,]+?)(?:\s*,\s*(.+))?$/);
+ if(m){const sn=m[1].replace(/,\s*$/,'').trim();const k=sn.match(/^(.*\D)\s+(\d+\s?[A-Za-z]?(?:\s?[-\/]\s?\d+)?)$/);return{street:k?k[1].trim():sn,num:k?k[2].trim():'',zip:m[2].toUpperCase().replace(/^(\d{4})\s?/,'$1 '),city:m[3].trim(),country:(m[4]||'').trim()};}
+ return{q:one};}
 function placeEditor(init){return new Promise(res=>{init=init||{};const m=document.createElement('div');m.id='modal2';m.style.cssText='position:fixed;inset:0;background:#000a;z-index:80;display:flex;align-items:center;justify-content:center;padding:12px';document.body.appendChild(m);
  let P=Object.assign({name:'',street:'',num:'',zip:'',city:'',country:'',lat:null,lon:null,maps:'',parking:null,notes:''},init);
  const F=(id,l,v,ph,ta)=>'<label class="l">'+l+'</label>'+(ta?'<textarea class="in" id="'+id+'" rows="3" dir="auto" placeholder="'+ph+'">'+esc(v||'')+'</textarea>':'<input class="in" id="'+id+'" dir="auto" value="'+esc(v||'')+'" placeholder="'+ph+'">');
  m.innerHTML='<div class="box" style="background:#fff;color:var(--ink);border-radius:16px;padding:16px;width:100%;max-width:440px;max-height:92vh;overflow:auto;text-align:right"><p><b>📍 عنوان خاص</b></p>'
   +F('pe_n','الاسم الخاص بهذا الموقع',P.name,'مثال: مستشفى الميرا')
-  +'<label class="l">🔍 بحث ذكي عن العنوان أو المكان</label><input class="in" id="pe_q" dir="auto" placeholder="مثال: Saffraan Almere أو Flevoziekenhuis"><div id="pe_sug" style="border:1px solid #ddd;border-radius:10px;margin-bottom:8px;display:none;overflow:hidden"></div>'
+  +'<label class="l">🔍 بحث ذكي عن العنوان أو المكان</label><input class="in" id="pe_q" dir="auto" placeholder="مثال: Saffraan Almere أو Flevoziekenhuis"><div class="rowbtn" style="margin:0 0 6px"><button class="btn sm" data-p="paste">📋 لصق عنوان أو رابط منسوخ</button></div><div id="pe_sug" style="border:1px solid #ddd;border-radius:10px;margin-bottom:8px;display:none;overflow:hidden"></div>'
   +'<div class="grid2"><div>'+F('pe_s','الشارع',P.street,'Hospitaalweg')+'</div><div>'+F('pe_h','الرقم',P.num,'1')+'</div></div>'
   +'<div class="rowbtn" style="margin:0 0 8px"><button class="btn sm" data-p="auto">✨ تعبئة الباقي تلقائياً</button></div>'
   +'<div class="grid2"><div>'+F('pe_z','الرمز البريدي',P.zip,'1315 RA')+'</div><div>'+F('pe_c','المدينة',P.city,'Almere')+'</div></div>'
@@ -737,10 +744,16 @@ function placeEditor(init){return new Promise(res=>{init=init||{};const m=docume
  const apply=f=>{if(!$$('pe_n').value.trim()&&f.name)$$('pe_n').value=f.name;$$('pe_s').value=f.street;$$('pe_h').value=f.num;$$('pe_z').value=f.zip;$$('pe_c').value=f.city;$$('pe_k').value=f.country;P.lat=f.lat;P.lon=f.lon;P.parking=null;st('');};
  const sug=$$('pe_sug');let tm=null,list=[];
  const showList=l=>{list=l;sug.innerHTML=l.length?l.map((f,i)=>'<div class="gsi" data-i="'+i+'" dir="auto"><div class="t">'+esc(f.name||fullAddr(f))+'</div><div class="sn">'+esc(f.name?fullAddr(f):f.disp)+'</div></div>').join(''):'<div class="s" style="padding:8px">لا نتائج</div>';sug.style.display='block';};
+ const doPaste=async t=>{const r=parseAddrText(t);if(!r){toast('لا يوجد نص');return;}
+  if(r.street!==undefined){apply(Object.assign({name:'',lat:null,lon:null},r));toast('تم لصق العنوان');try{const l=await nomSearch(fullAddr(r),1);if(l.length){P.lat=l[0].lat;P.lon=l[0].lon;}}catch(e){}return;}
+  if(r.link){$$('pe_m').value=r.link;if(r.lat!=null){P.lat=r.lat;P.lon=r.lon;}toast('تم لصق الرابط');}
+  const q=r.q;if(q){$$('pe_q').value=q;try{const l=await nomSearch(q,5);if(l.length===1){apply(l[0]);$$('pe_q').value='';toast('تمت التعبئة');}else showList(l);}catch(e){toast('تعذّر البحث (يحتاج إنترنت)');}}};
+ $$('pe_q').addEventListener('paste',e=>{const t=(e.clipboardData||window.clipboardData).getData('text');if(t){e.preventDefault();doPaste(t);}});
  $$('pe_q').addEventListener('input',()=>{clearTimeout(tm);const q=$$('pe_q').value.trim();if(q.length<3){sug.style.display='none';return;}tm=setTimeout(async()=>{try{showList(await nomSearch(q,5));}catch(e){sug.innerHTML='<div class="s" style="padding:8px;color:#b3261e">تعذّر البحث (يحتاج إنترنت)</div>';sug.style.display='block';}},700);});
  sug.addEventListener('pointerdown',e=>{const d=e.target.closest('.gsi');if(!d)return;e.preventDefault();apply(list[+d.dataset.i]);sug.style.display='none';$$('pe_q').value='';});
  m.onclick=async e=>{const b=e.target.closest('[data-p]');if(!b)return;const k=b.dataset.p;
   if(k==='x'){m.remove();res(null);return;}
+  if(k==='paste'){let t='';try{t=await navigator.clipboard.readText();}catch(x){}if(t){doPaste(t);}else{const q=$$('pe_q');q.focus();toast('اضغط مطولاً داخل خانة البحث ثم اختر «لصق»');}return;}
   if(k==='auto'){read();const q=[P.street,P.num,P.city,P.country].filter(Boolean).join(' ');if(!P.street){toast('اكتب اسم الشارع والرقم أولاً');return;}
    try{b.textContent='جاري البحث…';const l=await nomSearch(q,5);b.textContent='✨ تعبئة الباقي تلقائياً';if(!l.length){toast('لم أجد العنوان');return;}if(l.length===1||P.city){apply(Object.assign({},l[0],{name:''}));toast('تمت التعبئة');}else showList(l);}catch(x){b.textContent='✨ تعبئة الباقي تلقائياً';toast('تعذّر البحث (يحتاج إنترنت)');}return;}
   if(k==='map'){read();const q=fullAddr(P)||P.name;const u=P.maps||(P.lat!=null?'https://www.google.com/maps/search/?api=1&query='+P.lat+','+P.lon:'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q));if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(u);else window.open(u,'_blank');return;}
