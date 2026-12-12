@@ -327,7 +327,7 @@ async function ensureText(it){
 function copyText(t){try{navigator.clipboard.writeText(t).then(()=>toast('تم النسخ'),()=>fb());}catch(e){fb();}
  function fb(){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();try{document.execCommand('copy');toast('تم النسخ');}catch(e){}a.remove();}}
 function trBlock(it){
- let h=(it.text?'<div class="card" dir="rtl" style="background:var(--ac2,#e6f2ee);margin-bottom:8px"><div class="s">ما هو هذا الملف؟</div><b style="font-size:16px;line-height:1.7">'+esc(explainDoc(it.text,it.org,it.kind,it.date,it.appts))+'</b></div>':'')+'<div class="rowbtn"><button class="btn pri" data-act="translate" data-id="'+it.id+'">'+(it.trans?'إعادة ترجمة الملف':'ترجمة الملف للعربي')+'</button></div>';
+ let h=(it.text?'<div class="card" dir="rtl" style="background:var(--ac2,#e6f2ee);margin-bottom:8px"><div class="s">ما هو هذا الملف؟ (قابل للتعديل)</div><textarea class="in" rows="2" data-ibind="what" data-id="'+it.id+'" style="font-weight:700;font-size:16px;line-height:1.7;margin:4px 0">'+esc(it.what||explainDoc(it.text,it.org,it.kind,it.date,it.appts))+'</textarea><button class="btn sm" data-act="whatAuto" data-id="'+it.id+'">إعادة التوليد التلقائي</button></div>':'')+'<div class="rowbtn"><button class="btn pri" data-act="translate" data-id="'+it.id+'">'+(it.trans?'إعادة ترجمة الملف':'ترجمة الملف للعربي')+'</button></div>';
  if(it.trans)h+='<h2>نص الرسالة بالعربي</h2><div class="card" dir="rtl" style="white-space:pre-wrap;line-height:1.9;font-size:16px">'+esc(it.trans)+'</div><div class="rowbtn" style="margin-top:0"><button class="btn sm" data-act="copyTr" data-id="'+it.id+'">نسخ الترجمة</button></div>';
  return h;}
 
@@ -629,6 +629,7 @@ const acts={
    else{const old=it.nb||1;await putBlob(it.id+':0',blob);for(let i=1;i<old;i++)await delBlob(it.id+':'+i);it.mimes=['application/pdf'];it.nb=1;}
    await putItem(it);render();toast(keep?'أُضيف ملف PDF مدموج (الأصول محفوظة، ملفات الإيميل لا تُحذف)':'تم دمج الصفحات في ملف PDF واحد');}
   catch(e){toast('تعذّر الدمج: '+(e.message||e));}finally{unbusy();}},
+ whatAuto(d){const it=S.items.find(i=>i.id===d.id);delete it.what;putItem(it);render();},
  paid(d){const it=S.items.find(i=>i.id===d.id);it.status=it.status==='paid'?'due':'paid';putItem(it);render();},
  async del(d){if(!await ask('حذف هذا الملف نهائياً من الأرشيف؟'))return;const it=S.items.find(i=>i.id===d.id);(it.appts||[]).forEach(cancelAppt);
   for(let i=0;i<(it.nb||1);i++)await delBlob(it.id+':'+i);await delItem(it.id);S.items=S.items.filter(i=>i.id!==it.id);S.sel=null;render();toast('تم الحذف');},
