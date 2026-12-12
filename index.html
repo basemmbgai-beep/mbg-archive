@@ -822,6 +822,21 @@ async function favMove(id,dir){const o=mget(id);const sib=(o.t==='folder'?fvFold
 function pickFolder(msg,opts,cur){return new Promise(res=>{const m=$('#modal');m.hidden=false;
  m.innerHTML='<div class="box"><p>'+esc(msg)+'</p><select class="in" id="pf" size="'+Math.min(8,opts.length)+'" style="height:auto">'+opts.map(o=>'<option value="'+esc(o.id)+'"'+(o.id===(cur||'')?' selected':'')+'>'+esc(o.n)+'</option>').join('')+'</select><div class="rw"><button class="btn pri" data-m="ok">موافق</button><button class="btn" data-m="x">إلغاء</button></div></div>';
  m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v=$('#pf').value;m.hidden=true;res(b.dataset.m==='ok'?v:null);};});}
+
+/* ---------- GitHub online copy ---------- */
+const GH=()=>S.set.gh||{};
+async function ghApi(path,method,body){const g=GH();const r=await fetch('https://api.github.com/repos/'+g.repo+'/contents/'+path,{method:method||'GET',headers:{Authorization:'Bearer '+g.token,Accept:'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});return r;}
+const b64=async b=>{const buf=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=0x8000)s+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));return btoa(s);};
+const b64s=t=>btoa(unescape(encodeURIComponent(t)));
+async function ghPut(path,content){let sha;const g=await ghApi(path+'?t='+Date.now());if(g.ok)sha=(await g.json()).sha;const r=await ghApi(path,'PUT',{message:'mbg backup',content,sha});if(!r.ok)throw new Error(r.status+' '+path);}
+async function ghSync(){const g=GH();if(!g.repo||!g.token){toast('أدخل المستودع والرمز أولاً');return;}
+ S.set.synced=S.set.synced||{};const todo=S.items.filter(i=>!S.set.synced[i.id]);let n=0;
+ try{for(const it of todo){busy('رفع النسخة الأونلاين… '+(++n)+'/'+todo.length,n/todo.length);
+   const {text,...meta}=it;
+   for(let i=0;i<(it.nb||0);i++){const b=await getBlob(it.id+':'+i);if(b)await ghPut('mbg/'+it.id+'/'+i,await b64(b));}
+   await ghPut('mbg/'+it.id+'/meta.json',b64s(JSON.stringify(it)));S.set.synced[it.id]=1;saveSet();}
+  unbusy();toast('تم رفع '+todo.length+' ملف (لا يُحذف شيء أونلاين أبداً)');}
+ catch(e){unbusy();toast('تعذّر الرفع: '+e.message);}render();}
 function vSettings(){
  const nOk=ANDROID?ANDROID.canNotify():('Notification' in window&&Notification.permission==='granted');
  return '<h1>الإعدادات</h1><div class="s" dir="ltr" style="text-align:right">v'+VERSION+'</div>'
@@ -830,6 +845,7 @@ function vSettings(){
  +(ANDROID?'<div class="rowbtn"><button class="btn sm" data-act="battery">استثناء من توفير البطارية</button></div><div class="s" style="margin-top:6px">مهم لوصول التنبيهات في وقتها على أندرويد.</div>':'<div class="s" style="margin-top:6px">على الكمبيوتر التنبيهات تعمل والبرنامج مفتوح أو مصغّر قرب الساعة.</div>')+'</div>'
  +'<div class="card"><b>قراءة الأوراق (OCR)</b><label class="l">اللغات</label><select class="in" data-bind="set.lang" data-after="set"><option value="nld+eng" '+(S.set.lang==='nld+eng'?'selected':'')+'>هولندي + إنجليزي (أسرع)</option><option value="nld+eng+ara" '+(S.set.lang==='nld+eng+ara'?'selected':'')+'>هولندي + إنجليزي + عربي (أبطأ)</option></select><div class="s">القراءة تحتاج إنترنت أول مرة لتحميل ملفات اللغة.</div></div>'
  +'<div class="card"><b>الحسابات (Gmail)</b><div class="s" style="margin-top:6px">ربط الإيميلات وسحب الرسائل الرسمية تلقائياً هو المرحلة الثانية. يحتاج إعداد إذن Google مرة وحدة.</div></div>'
+ +'<div class="card"><b>النسخة الأونلاين (GitHub)</b><div class="s">مستودع خاص Private تنشئه أنت. الرمز يُحفظ على جهازك فقط. الرفع فقط، ولا يحذف أي ملف أونلاين.</div><input class="in" dir="ltr" data-ghk="repo" placeholder="username/repo" value="'+esc(GH().repo||'')+'"><input class="in" dir="ltr" type="password" data-ghk="token" placeholder="Fine-grained token (Contents: write)" value="'+esc(GH().token||'')+'"><div class="s">'+S.items.filter(i=>!(S.set.synced||{})[i.id]).length+' ملف لم يُرفع بعد</div><button class="btn pri" data-act="ghSync">ارفع الآن</button></div>'
  +'<div class="card"><b>فهرسة النصوص للبحث</b><div class="s">'+S.items.filter(i=>!(i.text||'').trim()).length+' ملف بلا نص مقروء. اضغط لقراءة نصوص الصور وملفات PDF الممسوحة وحفظها للبحث.</div><div class="rowbtn"><button class="btn" data-act="reindex">فهرسة الملفات الآن</button></div></div>'
  +'<div class="card"><b>تسجيل الدخول</b><div class="s">الاسم: MBG. كلمة السر الافتراضية 123456.</div>'
  +'<div style="margin-top:10px"><b class="s">كلمة سر البرنامج (عند فتح البرنامج)</b><div class="rowbtn" style="margin-top:4px"><button class="btn pri" data-act="setPin" data-w="p">تغيير</button>'+(ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button class="btn" data-act="bioToggle" data-w="p">'+(S.set.bio?'☝ إلغاء البصمة':'☝ تفعيل البصمة')+'</button>':'')+'</div></div>'
@@ -848,7 +864,7 @@ function vReview(){const R=S.review;
  +R.appts.map((a,i)=>'<div class="card"><div class="appt"><input class="in" type="date" data-bind="review.appts.'+i+'.date" value="'+a.date+'"><input class="in" type="time" data-bind="review.appts.'+i+'.time" value="'+a.time+'"><button class="x" data-act="rvDel" data-i="'+i+'" aria-label="حذف">×</button></div><input class="in" style="margin-top:6px" data-bind="review.appts.'+i+'.title" value="'+esc(a.title)+'"></div>').join('')
  +'<button class="btn sm" data-act="rvAdd">+ إضافة موعد</button>'
  +'<h2>النص المقروء</h2><textarea class="in" data-bind="review.text">'+esc(R.text)+'</textarea>'
- +'<div class="rowbtn"><button class="btn pri" data-act="rvSave">حفظ في الأرشيف</button><button class="btn" data-act="rvCancel">إلغاء</button></div>';}
+ +'<div class="rowbtn"><button class="btn pri" data-act="rvSave">حفظ في الأرشيف</button><button class="btn" data-act="rvLow">حفظ كـ «غير مهم»</button><button class="btn warn" data-act="rvCancel">حذف (عدم الحفظ)</button></div>';}
 function vDetail(it){
  if(!it)return '<div class="empty">اختر ملفاً من القائمة</div>';
  const id=it.id,mail=it.mailLink;
@@ -986,6 +1002,8 @@ const acts={
  rvSugg(){const R=S.review;R.title=suggestName(R.text,clean1(R.org)||'غير مصنّف',R.kind,R.date);render();},
  rvAdd(){S.review.appts.push({id:uid(),date:today(),time:'',title:'موعد'});render();},
  rvDel(d){S.review.appts.splice(+d.i,1);render();},
+ async rvLow(){S.review.org='غير مهم';S.review.kind='doc';await acts.rvSave();},
+ ghSync(){ghSync();},
  rvCancel(){S.review=null;S.view='home';render();},
  async rvSave(){const R=S.review;const org=clean1(R.org)||'غير مصنّف';
   const it={id:R.id,title:clean1(R.title)||'ورقة',subject:clean1(R.subject||''),org,date:R.date||today(),year:+(R.date||today()).slice(0,4),kind:R.kind,source:R.source,status:R.kind==='invoice'?'due':'',mailLink:R.mailLink||'',text:R.text,mimes:R.mimes,nb:R.blobs.length,appts:R.appts.filter(a=>a.date),account:'',createdAt:Date.now()};
@@ -1069,6 +1087,7 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.bind&&t.dataset.after&&AFTER[t.dataset.after])AFTER[t.dataset.after](t);
  if(t.dataset.ibind)itemEdit(t.dataset.id,t.dataset.ibind,t.value);
+ if(t.dataset.ghk){S.set.gh=Object.assign({},S.set.gh,{[t.dataset.ghk]:t.value.trim()});saveSet();}
  if(t.dataset.fb){const p=mget(S.favId);if(p){p[t.dataset.fb]=t.value;putMeta(p);if(t.dataset.fb==='phone')render();}}
  if(t.id==='fph'&&t.files[0]){favSavePhoto(S.favPhotoFor,t.files[0]);t.value='';}
  if(t.id==='fi'){processFiles(t.files,'file');t.value='';}});
