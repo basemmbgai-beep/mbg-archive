@@ -93,7 +93,7 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 #lockscr .fld{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.14);border-radius:12px;padding:14px 16px;margin-bottom:10px;font-size:17px}#lockscr .pwb{cursor:pointer}#lockscr .err{color:#ff8a8a;font-size:13px;min-height:20px;font-weight:700;text-align:start;background:none}
 #lockscr .dots{margin:0}#lockscr .lkc{margin-top:12px;background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:12px;padding:10px 18px;font:600 15px inherit;font-family:inherit}
 .launch{min-height:80vh;display:flex;flex-direction:column;justify-content:center;gap:16px}.launch .lt{font-size:24px;font-weight:800;text-align:center;margin-bottom:12px}
-.launch2{padding-top:6px}.ltop{display:flex;align-items:stretch;gap:8px}.srow{flex:1;display:flex;gap:6px}.srow .sbtn{flex:1;min-width:0;min-height:96px;padding:10px 2px}.lbrand{width:66px;flex:none;display:flex;align-items:center}.lbrand img{margin:0!important}
+.launch2{padding-top:6px}.srow2{display:flex;gap:6px;margin-top:8px}.srow2 .sbtn{flex:1;min-height:64px;padding:8px 2px}.ncard textarea{width:100%}.ltop{display:flex;align-items:stretch;gap:8px}.srow{flex:1;display:flex;gap:6px}.srow .sbtn{flex:1;min-width:0;min-height:96px;padding:10px 2px}.lbrand{width:66px;flex:none;display:flex;align-items:center}.lbrand img{margin:0!important}
 .sbtn{border:0;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12);padding:12px 6px;font-family:inherit;color:#0f6d63;transition:background .15s,color .15s;display:flex;flex-direction:column;align-items:center;gap:2px;min-height:84px;justify-content:center}.sbtn.pri{background:#0f6d63;color:#fff}.sbtn:active,.sbtn:focus{background:#0f6d63;color:#fff;outline:0}.sbtn.logo{padding:2px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.18);background:linear-gradient(#0f6d63,#073d38)}.sbtn.logo img{width:100%;height:100%;object-fit:contain;display:block}.sbtn .si{font-size:28px}.sbtn b{font-size:13px}.sbtn small{font-size:12px;opacity:.9;min-height:16px}
 .lbtn{border:0;border-radius:20px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.1);padding:24px 18px;font:800 22px inherit;font-family:inherit;color:#0f6d63;display:flex;flex-direction:column;align-items:center;gap:4px}.lbtn.big{background:#0f6d63;color:#fff;padding:34px 18px}.lbtn small{font:500 14px inherit;font-family:inherit;opacity:.85}.lbtn .li{font-size:34px}
 .calh{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.calg .wd{text-align:center;font-size:12px;color:#667;padding:4px 0}
@@ -352,12 +352,13 @@ const newer=(a,b)=>{const x=vNum(a),y=vNum(b);for(let i=0;i<3;i++){if((x[i]||0)!
 async function checkUpdate(){try{const r=await fetch('https://raw.githubusercontent.com/basemmbgai-beep/mbg-archive/main/package.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const j=await r.json();const v=(j.version||'').split('.').slice(-3);const nv='1.'+String(parseInt(v[2]||0)).padStart(2,'0');
  S.newVer=newer(nv,VERSION)?nv:'';if(S.view==='launch')render();}catch(e){}}
 const updBtn=()=>S.newVer?'<button class="btn" data-act="doUpdate" style="width:100%;margin:0 0 12px;background:#f5c518;color:#222;border:0;font-weight:700">⬆️ هناك نسخة جديدة — v'+S.newVer+' (اضغط للتحديث)</button>':'';
-const vLaunch=()=>{const up=upcoming().filter(x=>catOf(x.a)==='appt');const sm=(a,ic,t,sub,cls)=>'<button class="sbtn '+(cls||'')+'" data-act="'+a+'"><span class="si">'+ic+'</span><b>'+t+'</b><small>'+sub+'</small></button>';
+const vLaunch=()=>{const up0=upcoming().filter(x=>catOf(x.a)==='appt');const up=up0.length?up0.filter(x=>x.a.date===up0[0].a.date):[];const sm=(a,ic,t,sub,cls)=>'<button class="sbtn '+(cls||'')+'" data-act="'+a+'"><span class="si">'+ic+'</span><b>'+t+'</b><small>'+sub+'</small></button>';
  return '<div class="launch2">'+updBtn()+'<div class="srow"><div class="sbtn logo"><img src="'+LOGO+'" alt=""></div>'
- +sm('goFiles','📁','ملفاتي','🔒')+sm('goAppts','📅','مواعيدي',up.length+'')
+ +sm('goFiles','📁','ملفاتي','🔒')+sm('goAppts','📅','مواعيدي',up0.length+'')
  +sm('goFavs','⭐','المفضلة',metaOf('place').length+'')+sm('goMgmt','📊','إدارة','📍')+sm('goSet','⚙️','الإعدادات','🔒')
  +'</div>'
- +'<h2 style="margin:18px 0 8px">المواعيد القادمة</h2>'
+ +'<div class="srow2">'+sm('goNotes','📝','مذكرة',(S.set.notes||[]).length+'')+sm('goTasks','✅','مهمات',(S.set.tasks||[]).filter(t=>!t.done).length+'')+'</div>'
+ +'<h2 style="margin:18px 0 8px">'+(up.length?'أقرب موعد · '+fs(up[0].a.date):'المواعيد القادمة')+'</h2>'
  +(up.length?up.slice(0,6).map(({a,it})=>{const n=daysTo(a.date);return '<div class="card" data-act="goAppts" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin-top:4px" dir="auto">'+esc(a.title||'موعد')+(a.place?' · '+esc(a.place.split('،')[0]):'')+'</div></div>';}).join(''):'<div class="empty">لا توجد مواعيد قادمة</div>')
  +'</div>';};
 
@@ -757,6 +758,50 @@ async function voiceAppt(){return new Promise(res=>{const m=$('#modal');m.hidden
    if(SR&&!/Electron/i.test(navigator.userAgent)){try{rec=new SR();rec.lang='ar-SA';rec.interimResults=true;rec.onresult=ev=>{let t='';for(const r of ev.results)t+=r[0].transcript;window.__speech(ev.results[ev.results.length-1].isFinal?'ok':'part',t);};rec.onerror=()=>window.__speech('err','');rec.start();st('جاري الاستماع… تكلّم الآن');}catch(x){window.__speech('na','');}return;}
    st('التسجيل الصوتي غير متاح هنا. اكتب النص، أو استخدم الإملاء الصوتي من لوحة مفاتيح هاتفك.');return;}
   if(k==='go'){const t=$('#vt').value.trim();if(!t){st('لا يوجد نص');return;}m.hidden=true;res(parseVoiceAppt(t));}};});}
+
+/* ---------- مذكرة + مهمات ---------- */
+const hid=x=>{let h=0;for(const c of x)h=(h*31+c.charCodeAt(0))|0;return 700000000+Math.abs(h)%1000000;};
+const nowIso=()=>{const d=new Date();return today()+'T'+pad(d.getHours())+':'+pad(d.getMinutes());};
+const dBetween=(a,b)=>Math.round((Date.UTC(...b.split('-').map((v,i)=>i===1?v-1:+v))-Date.UTC(...a.split('-').map((v,i)=>i===1?v-1:+v)))/864e5);
+function ntRemind(kind,o){const id=hid(kind+o.id);const at=kind==='n'?(o.remind?new Date(o.remind).getTime():0):(o.due&&!o.done?remDue(o.due):0);
+ if(ANDROID){if(at>Date.now()+1000)ANDROID.schedule(id,at,kind==='n'?'مذكرة':'مهمة',clean1(kind==='n'?o.text:o.title));else ANDROID.cancel(id);}}
+function remDue(d){const [y,m,dd]=d.split('-').map(Number);const [hh,mm]=(S.set.rt||'08:00').split(':').map(Number);return new Date(y,m-1,dd,hh,mm,0).getTime();}
+function ntCancel(kind,o){if(ANDROID)ANDROID.cancel(hid(kind+o.id));}
+function tickNT(){if(ANDROID)return;const fired=JSON.parse(localStorage.getItem('mbg_firedNT')||'{}');let ch=false;
+ const chk=(kind,o,at,txt)=>{const k=kind+o.id;if(at&&at<=Date.now()&&Date.now()-at<12*3600e3&&!fired[k]){fired[k]=1;ch=true;notify(kind==='n'?'مذكرة':'مهمة',txt);}};
+ for(const n of S.set.notes||[])if(n.remind)chk('n',n,new Date(n.remind).getTime(),n.text);
+ for(const t of S.set.tasks||[])if(t.due&&!t.done)chk('t',t,remDue(t.due),t.title);
+ if(ch)localStorage.setItem('mbg_firedNT',JSON.stringify(fired));}
+setInterval(tickNT,30000);
+function ntForm(kind,v){return new Promise(res=>{const m=$('#modal');m.hidden=false;v=v||{};const isN=kind==='n';
+ m.innerHTML='<div class="box"><p><b>'+(isN?'📝 مذكرة':'✅ مهمة')+'</b></p><textarea id="nt_t" class="in" rows="5" dir="auto" placeholder="اكتب هنا أو اضغط تسجيل صوتي">'+esc(isN?(v.text||''):(v.title||''))+'</textarea>'
+  +'<div class="s" id="nt_s"></div><div class="rw"><button class="btn" data-m="mic">🎤 تسجيل صوتي</button></div>'
+  +(isN?'<label class="l">تذكير (اختياري)</label><input class="in" type="datetime-local" id="nt_r" value="'+(v.remind||'')+'">'
+       :'<label class="l">تاريخ الاستحقاق / تذكير (اختياري)</label><input class="in" type="date" id="nt_d" value="'+(v.due||'')+'">')
+  +'<div class="rw"><button class="btn pri" data-m="ok">حفظ</button><button class="btn" data-m="x">إلغاء</button></div></div>';
+ const st=t=>{const e=$('#nt_s');if(e)e.textContent=t;};let base='',rec=null;
+ window.__speech=(k,t)=>{const ta=$('#nt_t');if(!ta)return;if(k==='part'||k==='ok'){ta.value=(base?base+' ':'')+t;st(k==='ok'?'تم ✓':'جاري الاستماع…');}
+  else if(k==='perm')st('أعطِ البرنامج إذن الميكروفون ثم اضغط تسجيل مرة ثانية');
+  else if(k==='na')st('خدمة التعرّف على الصوت غير متوفرة');else st('لم أسمع جيداً، حاول مرة ثانية');};
+ m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;
+  const stop=()=>{try{ANDROID&&ANDROID.stopListen&&ANDROID.stopListen();if(rec)rec.stop();}catch(x){}};
+  if(k==='x'){stop();m.hidden=true;res(null);return;}
+  if(k==='mic'){base=$('#nt_t').value.trim();
+   if(ANDROID&&ANDROID.listen){st('جاري الاستماع… تكلّم الآن');ANDROID.listen('ar-SA');return;}
+   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(SR&&!/Electron/i.test(navigator.userAgent)){try{rec=new SR();rec.lang='ar-SA';rec.interimResults=true;rec.onresult=ev=>{let t='';for(const r of ev.results)t+=r[0].transcript;window.__speech(ev.results[ev.results.length-1].isFinal?'ok':'part',t);};rec.onerror=()=>window.__speech('err','');rec.start();st('جاري الاستماع…');}catch(x){st('تعذّر التسجيل');}return;}
+   st('التسجيل الصوتي غير متاح هنا. اكتب النص.');return;}
+  if(k==='ok'){stop();const t=$('#nt_t').value.trim();if(!t){st('اكتب شيئاً أولاً');return;}m.hidden=true;res(isN?{text:t,remind:$('#nt_r').value}:{title:t,due:$('#nt_d').value});}};});}
+function vNotes(){const L=(S.set.notes||[]).slice().sort((a,b)=>b.created.localeCompare(a.created));
+ return '<h1>📝 مذكرة</h1><div class="rowbtn"><button class="btn pri" data-act="newNote">+ مذكرة جديدة</button></div>'
+ +(L.length?L.map(n=>'<div class="card ncard"><div dir="auto" style="white-space:pre-wrap">'+esc(n.text)+'</div><div class="s" style="margin-top:6px">'+fs(n.created.slice(0,10))+' '+n.created.slice(11)+(n.remind?' · ⏰ '+fs(n.remind.slice(0,10))+' '+n.remind.slice(11):'')+'</div><div class="rowbtn" style="margin-top:6px"><button class="btn sm" data-act="editNote" data-id="'+n.id+'">✏️ تعديل</button><button class="btn sm warn" data-act="delNote" data-id="'+n.id+'">🗑 حذف</button></div></div>').join(''):'<div class="empty">لا توجد مذكرات</div>');}
+function vTasks(){const all=S.set.tasks||[];S.tk=S.tk||'act';const act=all.filter(t=>!t.done).sort((a,b)=>(a.due||'9').localeCompare(b.due||'9')||a.created.localeCompare(b.created)),arc=all.filter(t=>t.done).sort((a,b)=>b.done.localeCompare(a.done));
+ const days=n=>n<=0?'نفس اليوم':n===1?'يوم واحد':n===2?'يومان':n+' يوم';
+ let h='<h1>✅ مهمات</h1><div class="rowbtn"><button class="btn pri" data-act="newTask">+ مهمة جديدة</button></div><div class="rowbtn"><button class="btn sm '+(S.tk==='act'?'pri':'')+'" data-act="tkTab" data-v="act">قيد التنفيذ ('+act.length+')</button><button class="btn sm '+(S.tk==='arc'?'pri':'')+'" data-act="tkTab" data-v="arc">الأرشيف ('+arc.length+')</button></div>';
+ if(S.tk==='act')h+=act.length?act.map(t=>{const age=dBetween(t.created.slice(0,10),today());const late=t.due&&t.due<today();
+  return '<div class="card"><div dir="auto" style="white-space:pre-wrap"><b>'+esc(t.title)+'</b></div><div class="s" style="margin-top:6px">كُتبت: '+fs(t.created.slice(0,10))+' · مضى '+days(age)+(t.due?' · <span style="color:'+(late?'#c0392b':'inherit')+'">⏰ '+fs(t.due)+(late?' (متأخرة)':'')+'</span>':'')+'</div><div class="rowbtn" style="margin-top:6px"><button class="btn sm pri" data-act="doneTask" data-id="'+t.id+'">✓ تم الإنجاز</button><button class="btn sm" data-act="editTask" data-id="'+t.id+'">✏️</button><button class="btn sm warn" data-act="delTask" data-id="'+t.id+'">🗑</button></div></div>';}).join(''):'<div class="empty">لا توجد مهمات قيد التنفيذ</div>';
+ else h+=arc.length?arc.map(t=>'<div class="card"><div dir="auto" style="white-space:pre-wrap"><b>✓ '+esc(t.title)+'</b></div><div class="s" style="margin-top:6px">كُتبت: '+fs(t.created.slice(0,10))+'<br>انتهت: '+fs(t.done.slice(0,10))+'<br>بقيت مسجلة: <b>'+days(dBetween(t.created.slice(0,10),t.done.slice(0,10)))+'</b></div><div class="rowbtn" style="margin-top:6px"><button class="btn sm" data-act="undoTask" data-id="'+t.id+'">↩ إرجاع</button><button class="btn sm warn" data-act="delTask" data-id="'+t.id+'">🗑</button></div></div>').join(''):'<div class="empty">الأرشيف فارغ</div>';
+ return h;}
 const WD=['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 function apptsOnRaw(d){return apptsOn(d);}
@@ -1022,9 +1067,9 @@ function navBar(){const b=(v,l)=>'<button class="'+(S.view===v?'on':'')+'" data-
 function mainHtml(){switch(S.view){case 'list':return vList();case 'inv':return vInv();case 'appts':return vAppts();case 'set':return vSettings();case 'review':return vReview();default:return vHome();}}
 function render(){
  const app=$('#app');const it=S.items.find(i=>i.id===S.sel);
- if(!wide()&&!S.filesOK&&!['launch','appts','review','favs','fav','mgmt'].includes(S.view)){S.view='launch';S.sel=null;}
+ if(!wide()&&!S.filesOK&&!['launch','appts','review','favs','fav','mgmt','notes','tasks'].includes(S.view)){S.view='launch';S.sel=null;}
  if(S.view==='launch'){app.innerHTML='<div class="page">'+vLaunch()+'</div>';return;}
- if(['favs','fav','mgmt'].includes(S.view)){app.innerHTML='<div class="page"><button class="btn sm" data-act="vBack">‹ رجوع</button><div class="sp"></div>'+(S.view==='favs'?vFavs():S.view==='fav'?vFav():vMgmt())+'</div>';fillFavImgs();return;}
+ if(['favs','fav','mgmt','notes','tasks'].includes(S.view)){app.innerHTML='<div class="page"><button class="btn sm" data-act="vBack">‹ رجوع</button><div class="sp"></div>'+(S.view==='favs'?vFavs():S.view==='fav'?vFav():S.view==='notes'?vNotes():S.view==='tasks'?vTasks():vMgmt())+'</div>';fillFavImgs();return;}
  if(S.view==='review'){app.innerHTML='<div class="page">'+vReview()+'</div>';window.scrollTo(0,0);return;}
  if(wide()){app.innerHTML='<div class="shell"><aside>'+side()+'</aside><main>'+mainHtml()+'</main><section class="detail">'+vDetail(it)+'</section></div>';}
  else if(it){app.innerHTML='<div class="page"><button class="btn sm" data-act="back">‹ رجوع</button><div class="sp"></div>'+vDetail(it)+'</div>';}
@@ -1079,6 +1124,17 @@ const acts={
   if(!it.nb){it.title=r.title;it.date=r.date;it.year=+r.date.slice(0,4);it.text=r.title+' '+r.place+' '+r.note;}
   sortItems();await putItem(it);scheduleItem(it);S.calDay=r.date;render();toast('تم حفظ التعديل');},
  doUpdate(){const u=(window.__isElectron||/Electron/i.test(navigator.userAgent))?'https://github.com/basemmbgai-beep/mbg-archive/releases/tag/windows':'https://github.com/basemmbgai-beep/mbg-archive/releases/download/apk/mbg-archive.apk';if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(u);else window.open(u,'_blank');},
+ goNotes(){S.view='notes';render();},
+ goTasks(){S.view='tasks';render();},
+ tkTab(d){S.tk=d.v;render();},
+ async newNote(){const r=await ntForm('n');if(!r)return;const n={id:uid(),text:r.text,remind:r.remind,created:nowIso()};(S.set.notes=S.set.notes||[]).push(n);saveSet();ntRemind('n',n);render();},
+ async editNote(d){const n=(S.set.notes||[]).find(x=>x.id===d.id);const r=await ntForm('n',n);if(!r)return;n.text=r.text;n.remind=r.remind;saveSet();ntRemind('n',n);render();},
+ async delNote(d){const n=(S.set.notes||[]).find(x=>x.id===d.id);if(!await ask('حذف هذه المذكرة؟'))return;ntCancel('n',n);S.set.notes=S.set.notes.filter(x=>x!==n);saveSet();render();},
+ async newTask(){const r=await ntForm('t');if(!r)return;const t={id:uid(),title:r.title,due:r.due,created:nowIso(),done:''};(S.set.tasks=S.set.tasks||[]).push(t);saveSet();ntRemind('t',t);S.tk='act';render();},
+ async editTask(d){const t=(S.set.tasks||[]).find(x=>x.id===d.id);const r=await ntForm('t',t);if(!r)return;t.title=r.title;t.due=r.due;saveSet();ntRemind('t',t);render();},
+ doneTask(d){const t=(S.set.tasks||[]).find(x=>x.id===d.id);t.done=nowIso();ntCancel('t',t);saveSet();toast('تمت أرشفة المهمة ✓');render();},
+ undoTask(d){const t=(S.set.tasks||[]).find(x=>x.id===d.id);t.done='';ntRemind('t',t);saveSet();S.tk='act';render();},
+ async delTask(d){const t=(S.set.tasks||[]).find(x=>x.id===d.id);if(!await ask('حذف هذه المهمة نهائياً؟'))return;ntCancel('t',t);S.set.tasks=S.set.tasks.filter(x=>x!==t);saveSet();render();},
  apCat(d){S.apf.cat=d.v;render();},
  apPer(d){S.apf.per=d.v;render();},
  toLaunch(){S.view='launch';S.sel=null;render();},
@@ -1233,7 +1289,7 @@ document.addEventListener('change',e=>{const t=e.target;
 let _w=wide();window.addEventListener('resize',()=>{const n=wide();if(n===_w)return;_w=n;if(!S.review)render();});
 window.__back=()=>{const zz=document.getElementById('zoomimg');if(zz){zz.click();return true;}
  if(!$('#modal').hidden){$('#modal').hidden=true;return true;}
- if(['fav','favs','mgmt'].includes(S.view)){acts.vBack();return true;}if(!$('#scan').hidden){closeScan();return true;}
+ if(['fav','favs','mgmt','notes','tasks'].includes(S.view)){acts.vBack();return true;}if(!$('#scan').hidden){closeScan();return true;}
  if(S.review){S.review=null;S.view='home';render();return true;}if(S.sel&&!wide()){S.sel=null;render();return true;}if(!wide()&&(S.view==='home'||(S.view==='appts'&&!S.filesOK))){S.filesOK=false;S.view='launch';render();return true;}if(S.view==='launch')return false;if(S.view!=='home'){S.view='home';render();return true;}return false;};
 
 /* ---------- start ---------- */
