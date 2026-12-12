@@ -291,6 +291,19 @@ public class MainActivity extends Activity {
             web.evaluateJavascript("window.__speech&&window.__speech(" + JSONObject.quote(kind) + "," + JSONObject.quote(text) + ")", null);
         }
         @JavascriptInterface
+        public void share(final String t) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                        i.setType("text/plain");
+                        i.putExtra(android.content.Intent.EXTRA_TEXT, t);
+                        startActivity(android.content.Intent.createChooser(i, "مشاركة"));
+                    } catch (Exception e) {}
+                }
+            });
+        }
+        @JavascriptInterface
         public void openMap(final String q) {
             runOnUiThread(new Runnable() {
                 public void run() {
