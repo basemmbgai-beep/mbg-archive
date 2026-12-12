@@ -1022,6 +1022,7 @@ function askText(msg){return new Promise(res=>{const m=$('#modal');m.hidden=fals
 S.siteQueue=[];
 window.__sitePage=async(name,text)=>{if(!text||!text.trim()){toast('الصفحة فاضية أو ما انقرأت');return;}
  const c=apptsFromText(text,'موقع '+name);if(!c.length){toast('ما لقيت مواعيد بهذه الصفحة. تنقّل لصفحة المواعيد ثم اضغط سحب مرة ثانية');}else await handleCands(c,'site:'+name);};
+window.__siteMsg=m=>toast(m);
 window.__siteFile=(name,fname,mime,b64)=>{try{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
  const ext=mime==='application/pdf'?'.pdf':mime.includes('png')?'.png':'.jpg';const nm=(safeN(fname).replace(/\.(pdf|jpe?g|png)$/i,''))+ext;
  const key=name+'|'+nm+'|'+u.length;S.set.siteSeen=S.set.siteSeen||{};if(S.set.siteSeen[key])return;S.set.siteSeen[key]=1;saveSet();

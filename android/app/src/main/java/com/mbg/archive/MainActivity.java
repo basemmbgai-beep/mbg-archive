@@ -139,6 +139,19 @@ public class MainActivity extends Activity {
         android.webkit.CookieManager.getInstance().setAcceptCookie(true);
         android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(sw, true);
         sw.setWebViewClient(new android.webkit.WebViewClient());
+        sw.setDownloadListener(new android.webkit.DownloadListener() {
+            public void onDownloadStart(String durl, String dua, String cd, String dmime, long dlen) {
+                try {
+                    if (!durl.startsWith("http")) { siteJs("window.__siteMsg&&window.__siteMsg(" + JSONObject.quote("هذا التحميل لا يمكن سحبه تلقائياً، حمّله من الموقع ثم أضفه من «مسح ورقة»") + ")"); return; }
+                    org.json.JSONArray one = new org.json.JSONArray();
+                    JSONObject o = new JSONObject();
+                    o.put("h", durl);
+                    o.put("t", android.webkit.URLUtil.guessFileName(durl, cd, dmime));
+                    one.put(o);
+                    downloadSiteFiles(name, one, sw.getSettings().getUserAgentString());
+                } catch (Exception e) { }
+            }
+        });
         root.addView(bar);
         root.addView(sw, new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
         dlg.setContentView(root);
@@ -177,7 +190,8 @@ public class MainActivity extends Activity {
     }
 
     private void downloadSiteFiles(final String name, final org.json.JSONArray links, final String ua) {
-        if (links == null) return;
+        if (links == null || links.length() == 0) { siteJs("window.__siteMsg&&window.__siteMsg(" + JSONObject.quote("لم أجد روابط ملفات بهذه الصفحة. افتح الرسالة/الوثيقة نفسها ثم اضغط «سحب» ثانية، أو اضغط زر التحميل داخل الموقع وسيُسحب الملف تلقائياً") + ")"); return; }
+        final int[] okc = new int[]{0};
         new Thread(new Runnable() {
             public void run() {
                 for (int i = 0; i < links.length(); i++) {
@@ -213,9 +227,11 @@ public class MainActivity extends Activity {
                         if (fname.length() == 0) fname = u.substring(u.lastIndexOf('/') + 1);
                         String b64 = android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
                         siteJs("window.__siteFile&&window.__siteFile(" + JSONObject.quote(name) + "," + JSONObject.quote(fname) + "," + JSONObject.quote(mime) + "," + JSONObject.quote(b64) + ")");
+                        okc[0]++;
                     } catch (Exception e) {
                     }
                 }
+                if (okc[0] == 0) siteJs("window.__siteMsg&&window.__siteMsg(" + JSONObject.quote("وجدت روابط لكن لم أستطع تحميل أي ملف منها (قد يحتاج الموقع ضغط زر التحميل بنفسك داخل الصفحة)") + ")");
             }
         }).start();
     }
