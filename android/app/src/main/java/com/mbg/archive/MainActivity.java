@@ -39,6 +39,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
     private static final String HOME = "https://" + HOST + "/assets/index.html";
     private WebView web;
+    private android.speech.SpeechRecognizer sr;
     private ValueCallback<Uri[]> fileCb;
     private PermissionRequest pendingPerm;
 
@@ -244,6 +245,50 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void exitApp() {
             runOnUiThread(new Runnable() { public void run() { finishAffinity(); } });
+        }
+        @JavascriptInterface
+        public void listen(final String lang) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (android.os.Build.VERSION.SDK_INT >= 23 && checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{android.Manifest.permission.RECORD_AUDIO}, 77);
+                        speechJs("perm", "");
+                        return;
+                    }
+                    if (!android.speech.SpeechRecognizer.isRecognitionAvailable(MainActivity.this)) { speechJs("na", ""); return; }
+                    if (sr != null) { try { sr.destroy(); } catch (Exception e) {} }
+                    sr = android.speech.SpeechRecognizer.createSpeechRecognizer(MainActivity.this);
+                    sr.setRecognitionListener(new android.speech.RecognitionListener() {
+                        public void onReadyForSpeech(android.os.Bundle b) {}
+                        public void onBeginningOfSpeech() {}
+                        public void onRmsChanged(float v) {}
+                        public void onBufferReceived(byte[] b) {}
+                        public void onEndOfSpeech() {}
+                        public void onEvent(int i, android.os.Bundle b) {}
+                        public void onError(int c) { speechJs("err", String.valueOf(c)); }
+                        public void onResults(android.os.Bundle b) {
+                            java.util.ArrayList<String> l = b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                            speechJs(l != null && l.size() > 0 ? "ok" : "err", l != null && l.size() > 0 ? l.get(0) : "");
+                        }
+                        public void onPartialResults(android.os.Bundle b) {
+                            java.util.ArrayList<String> l = b.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION);
+                            if (l != null && l.size() > 0) speechJs("part", l.get(0));
+                        }
+                    });
+                    android.content.Intent i = new android.content.Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                    i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, lang);
+                    i.putExtra(android.speech.RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+                    sr.startListening(i);
+                }
+            });
+        }
+        @JavascriptInterface
+        public void stopListen() {
+            runOnUiThread(new Runnable() { public void run() { if (sr != null) { try { sr.stopListening(); sr.destroy(); } catch (Exception e) {} sr = null; } } });
+        }
+        private void speechJs(String kind, String text) {
+            web.evaluateJavascript("window.__speech&&window.__speech(" + JSONObject.quote(kind) + "," + JSONObject.quote(text) + ")", null);
         }
         @JavascriptInterface
         public boolean canBio() {

@@ -607,6 +607,82 @@ function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m
   if(k==='open'){m.hidden=true;res({open:true});return;}
   const r={title:$('#af_t').value.trim(),place:$('#af_p').value.trim(),date:$('#af_d').value,time:$('#af_h').value,note:$('#af_n').value.trim()};
   if(!r.title||!r.date){toast('اكتب اسم الموعد والتاريخ');return;}m.hidden=true;res(r);};});}
+/* ---------- voice appointment ---------- */
+const NUMW={واحد:1,واحده:1,اثنين:2,اثنان:2,اتنين:2,ثلاثه:3,تلاته:3,اربعه:4,خمسه:5,سته:6,سبعه:7,ثمانيه:8,تمانيه:8,تسعه:9,عشره:10,عشرين:20,ثلاثين:30};
+const VMON={يناير:1,'كانون':0,شباط:2,فبراير:2,اذار:3,مارس:3,نيسان:4,ابريل:4,ايار:5,مايو:5,حزيران:6,يونيو:6,تموز:7,يوليو:7,اب:8,اغسطس:8,ايلول:9,سبتمبر:9,اكتوبر:10,نوفمبر:11,ديسمبر:12};
+const VDAY={الاحد:0,الاثنين:1,الاتنين:1,الثلاثاء:2,التلاتاء:2,الاربعاء:3,الخميس:4,الجمعه:5,السبت:6};
+const PLACEW=new Set('مستشفي عياده مركز مكتب بلديه مدرسه صيدليه بنك مطعم شارع محطه جامعه مطار مخبر مختبر مسجد كنيسه سوبر محكمه سفاره قنصليه دائره مديريه فرع'.split(' '));
+const nrmTok=t=>{let x=t.replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[٠-٩]/g,c=>'٠١٢٣٤٥٦٧٨٩'.indexOf(c)).replace(/[۰-۹]/g,c=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(c));if(NUMW[x]!==undefined)x=String(NUMW[x]);return x;};
+function parseVoiceAppt(text){
+ const base=String(text||'').replace(/[ً-ٰٟـ]/g,'').replace(/[،,؛;.!؟?]+(?=\s|$)/g,' ').trim();
+ const tk=base.split(/\s+/).filter(Boolean),n=tk.map(nrmTok),used=new Array(tk.length).fill(false);
+ let date='',time='',now=new Date();
+ const mark=(a,b)=>{for(let i=a;i<=b;i++)used[i]=true;};
+ // time
+ for(let i=0;i<n.length&&!time;i++){
+  let j=-1,h=null,m=0;
+  if((n[i]==='الساعه'||n[i]==='ساعه')&&/^\d{1,2}(:\d{2})?$/.test(n[i+1]||'')){const p=n[i+1].split(':');h=+p[0];m=+(p[1]||0);j=i+1;}
+  else if(/^\d{1,2}:\d{2}$/.test(n[i])){const p=n[i].split(':');h=+p[0];m=+p[1];j=i;}
+  if(h===null)continue;
+  const nx=k=>n[j+k]||'';
+  if(nx(1)==='ونص'||nx(1)==='ونصف'||nx(1)==='والنصف'){m=30;j++;}else if(nx(1)==='وربع'){m=15;j++;}else if(nx(1)==='وثلث'){m=20;j++;}
+  else if(nx(1)==='الا'&&nx(2)==='ربع'){h=h-1;m=45;j+=2;}
+  let per='';const w=nx(1),w2=nx(2);
+  if(w==='بعد'&&w2==='الظهر'){per='pm';j+=2;}
+  else if(['الصبح','صباحا','صباح','فجرا','الفجر'].includes(w)){per='am';j++;}
+  else if(['الظهر','ظهرا'].includes(w)){per='noon';j++;}
+  else if(['العصر','عصرا','المساء','مساء','المغرب','مغرب','الليل','ليلا','بالليل','العشاء'].includes(w)){per='pm';j++;}
+  if(per==='am'){if(h===12)h=0;}
+  else if(per==='noon'){if(h>=1&&h<=5)h+=12;}
+  else if(per==='pm'){if(h<12)h+=12;}
+  else{if(h>=1&&h<=6)h+=12;}
+  time=pad(h%24)+':'+pad(m);mark(i,j);}
+ // date
+ const mk=(d,mo,y)=>{if(!(d>=1&&d<=31&&mo>=1&&mo<=12))return '';return y+'-'+pad(mo)+'-'+pad(d);};
+ const fixYear=(d,mo)=>{let y=now.getFullYear();const t=new Date(y,mo-1,d);const t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());if(t<t0)y++;return y;};
+ for(let i=0;i<n.length&&!date;i++){if(used[i])continue;let m;
+  if((m=n[i].match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})$/))){date=mk(+m[1],+m[2],+m[3]);if(date)mark(i,i);}
+  else if((m=n[i].match(/^(\d{1,2})[\/\-.](\d{1,2})$/))){const d=+m[1],mo=+m[2];date=mk(d,mo,fixYear(d,mo));if(date)mark(i,i);}
+  else if(/^\d{1,2}$/.test(n[i])&&/^\d{1,2}$/.test(n[i+1]||'')&&/^20\d\d$/.test(n[i+2]||'')&&!used[i+1]&&!used[i+2]){date=mk(+n[i],+n[i+1],+n[i+2]);if(date)mark(i,i+2);}
+  else if(/^\d{1,2}$/.test(n[i])&&(VMON[n[i+1]]!==undefined||n[i+1]==='كانون'||n[i+1]==='تشرين')){
+   let mo=0,k=i+1;
+   if(n[k]==='كانون'||n[k]==='تشرين'){const sec=n[k+1];const second=(sec==='الثاني'||sec==='الثانيه')?1:(sec==='الاول'||sec==='الاولي')?0:-1;if(second>=0){mo=n[k]==='كانون'?(second?1:12):(second?11:10);k++;}}
+   else mo=VMON[n[k]];
+   if(mo){let y=null;if(/^20\d\d$/.test(n[k+1]||'')){y=+n[k+1];k++;}date=mk(+n[i],mo,y||fixYear(+n[i],mo));if(date)mark(i,k);}}
+ }
+ if(!date){for(let i=0;i<n.length;i++){if(used[i])continue;const t0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  if(n[i]==='اليوم'){date=iso(t0);mark(i,i);break;}
+  if(['بكره','بكرا','غدا','غد','باكر'].includes(n[i])){const d=new Date(t0);d.setDate(d.getDate()+1);date=iso(d);mark(i,i);break;}
+  if(n[i]==='بعد'&&['بكره','بكرا','غد','غدا'].includes(n[i+1]||'')){const d=new Date(t0);d.setDate(d.getDate()+2);date=iso(d);mark(i,i+1);break;}
+  if(VDAY[n[i]]!==undefined){const d=new Date(t0);let add=(VDAY[n[i]]-d.getDay()+7)%7;if(add===0)add=7;d.setDate(d.getDate()+add);date=iso(d);mark(i,i);break;}}}
+ else{for(let i=0;i<n.length;i++)if(VDAY[n[i]]!==undefined&&!used[i]){used[i]=true;}}
+ // absorb connectors right before consumed spans
+ for(let i=1;i<n.length;i++)if(used[i]&&!used[i-1]&&['يوم','بتاريخ','تاريخ','الساعه','في'].includes(n[i-1])&&i-1>0)used[i-1]=true;
+ const idx=used.map((u,i)=>u?i:-1).filter(i=>i>=0);
+ let before=tk.slice(0,idx.length?idx[0]:tk.length),after=[];
+ if(idx.length){const mx=idx[idx.length-1];for(let i=idx[0];i<tk.length;i++)if(!used[i])after.push(tk[i]);}
+ const nb=before.map(nrmTok);
+ while(nb.length&&['سجل','لي','سجلي','ضيف','اضف','اضيف','سجلو','من','فضلك'].includes(nb[0])){nb.shift();before.shift();}
+ while(nb.length&&['في','يوم','بتاريخ','تاريخ','على','عند','الساعه'].includes(nb[nb.length-1])){nb.pop();before.pop();}
+ let p=nb.findIndex((t,i)=>i>0&&(PLACEW.has(t)||t==='في'||t==='عند'));
+ let title,place='';
+ if(p>0){title=before.slice(0,p).join(' ');let pl=before.slice(p);if(['في','عند'].includes(nb[p]))pl=pl.slice(1);place=pl.join(' ');}else title=before.join(' ');
+ return{title:title||'موعد',place,date,time,note:after.join(' ').replace(/^(ملاحظه|ملاحظات|ملاحظة)\s*[:：]?\s*/,'')};}
+async function voiceAppt(){return new Promise(res=>{const m=$('#modal');m.hidden=false;let rec=null;
+ m.innerHTML='<div class="box"><p><b>🎤 موعد بصوتك</b></p><div class="s">قل مثلاً: «موعد دكتور مستشفى الميرا الأربعاء 20 يناير 2027 الساعة 10 الصبح، إبرة على اليسار»</div><textarea id="vt" class="in" rows="3" dir="auto" placeholder="النص يظهر هنا، ويمكنك تعديله أو كتابته بدل الكلام" style="margin-top:8px"></textarea><div class="s" id="vs" style="min-height:20px"></div><div class="rw" style="flex-wrap:wrap"><button class="btn pri" data-m="mic">🎤 تسجيل</button><button class="btn pri" data-m="go">تحليل وإضافة</button><button class="btn" data-m="x">إلغاء</button></div></div>';
+ const st=t=>{const e=$('#vs');if(e)e.textContent=t;};
+ window.__speech=(k,t)=>{if(k==='part'||k==='ok'){$('#vt').value=t;st(k==='ok'?'تم، اضغط «تحليل وإضافة»':'جاري الاستماع…');}
+  else if(k==='perm')st('أعطِ البرنامج إذن الميكروفون ثم اضغط تسجيل مرة ثانية');
+  else if(k==='na')st('خدمة التعرّف على الصوت غير متوفرة على هذا الجهاز');
+  else st('لم أسمع جيداً، حاول مرة ثانية');};
+ m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;
+  if(k==='x'){try{ANDROID&&ANDROID.stopListen&&ANDROID.stopListen();if(rec)rec.stop();}catch(x){}m.hidden=true;res(null);return;}
+  if(k==='mic'){
+   if(ANDROID&&ANDROID.listen){st('جاري الاستماع… تكلّم الآن');ANDROID.listen('ar-SA');return;}
+   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+   if(SR&&!/Electron/i.test(navigator.userAgent)){try{rec=new SR();rec.lang='ar-SA';rec.interimResults=true;rec.onresult=ev=>{let t='';for(const r of ev.results)t+=r[0].transcript;window.__speech(ev.results[ev.results.length-1].isFinal?'ok':'part',t);};rec.onerror=()=>window.__speech('err','');rec.start();st('جاري الاستماع… تكلّم الآن');}catch(x){window.__speech('na','');}return;}
+   st('التسجيل الصوتي غير متاح هنا. اكتب النص، أو استخدم الإملاء الصوتي من لوحة مفاتيح هاتفك.');return;}
+  if(k==='go'){const t=$('#vt').value.trim();if(!t){st('لا يوجد نص');return;}m.hidden=true;res(parseVoiceAppt(t));}};});}
 const WD=['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 function apptsOn(d){const o=[];for(const it of VIS())for(const a of it.appts||[])if(a.date===d)o.push({a,it});return o.sort((x,y)=>(x.a.time||'').localeCompare(y.a.time||''));}
@@ -624,7 +700,7 @@ function vCal(){
  return h;}
 function vAppts(){
  const up=upcoming(),past=pastAppts();S.apView=S.apView||'list';
- let h='<h1>المواعيد</h1><div class="rowbtn" style="margin:0 0 10px"><button class="btn sm '+(S.apView==='list'?'pri':'')+'" data-act="apView" data-v="list">قائمة</button><button class="btn sm '+(S.apView==='cal'?'pri':'')+'" data-act="apView" data-v="cal">تقويم</button><button class="btn sm" data-act="newAppt" data-d="'+(S.calDay||today())+'">+ موعد جديد</button></div>';
+ let h='<h1>المواعيد</h1><div class="rowbtn" style="margin:0 0 10px"><button class="btn sm '+(S.apView==='list'?'pri':'')+'" data-act="apView" data-v="list">قائمة</button><button class="btn sm '+(S.apView==='cal'?'pri':'')+'" data-act="apView" data-v="cal">تقويم</button><button class="btn sm" data-act="newAppt" data-d="'+(S.calDay||today())+'">+ موعد جديد</button><button class="btn sm pri" data-act="voiceAppt">🎤 بالصوت</button></div>';
  if(S.apView==='cal')return h+vCal();
  h+='<div class="s">تُضاف تلقائياً من أي ورقة فيها موعد</div><div class="sp"></div>';
  if(!up.length)h+='<div class="empty">لا مواعيد قادمة</div>';
@@ -731,7 +807,8 @@ const acts={
  calNext(){S.calM=new Date(S.calM.getFullYear(),S.calM.getMonth()+1,1);render();},
  calToday(){S.calM=null;S.calDay=today();render();},
  calDay(d){S.calDay=d.d;render();},
- async newAppt(d){const r=await apptForm({date:d.d||today(),title:'',place:'',time:'',note:''},false);if(!r)return;
+ async voiceAppt(){const p=await voiceAppt();if(!p)return;if(!p.date)toast('لم أفهم التاريخ، اختره يدوياً');await acts.newAppt({d:p.date||today()},p);},
+ async newAppt(d,pre){const r=await apptForm(pre?{date:pre.date||d.d||today(),title:pre.title,place:pre.place,time:pre.time,note:pre.note}:{date:d.d||today(),title:'',place:'',time:'',note:''},false);if(!r)return;
   const it={id:uid(),title:r.title,subject:'',org:'مواعيدي',kind:'doc',source:'other',date:r.date,year:+r.date.slice(0,4),text:r.title+' '+r.place+' '+r.note,nb:0,mimes:[],createdAt:Date.now(),appts:[{id:uid(),date:r.date,time:r.time,title:r.title,place:r.place,note:r.note}]};
   S.items.push(it);sortItems();await putItem(it);scheduleItem(it);S.calDay=r.date;render();toast('تمت إضافة الموعد');},
  async editAppt(d){const it=S.items.find(i=>i.id===d.id);if(!it)return;const a=(it.appts||[]).find(x=>x.id===d.a);if(!a)return;
@@ -844,7 +921,7 @@ window.__back=()=>{if(!$('#modal').hidden){$('#modal').hidden=true;return true;}
  S.view=wide()?'home':'launch';S.filesOK=false;const g0=gate('start');
  try{await openDB();await loadAll();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){toast('تعذّر فتح التخزين: '+e.message);}
  await g0;render();scheduleAll();tickReminders();setInterval(tickReminders,30000);
- window.__test={explainDoc,S,analyze,parseDates,remTime,remId,processFiles,scanPage,buildPdf,cvBlob};
+ window.__test={parseVoiceAppt,explainDoc,S,analyze,parseDates,remTime,remId,processFiles,scanPage,buildPdf,cvBlob};
 })();
 </script>
 </body>
