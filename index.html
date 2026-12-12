@@ -238,7 +238,7 @@ function remTime(a,off){const [y,m,d]=a.date.split('-').map(Number);const [hh,mm
  return at;}
 function remText(a,it,off){
  const head=off===2?'لا تنسَ موعدك بعد يومين':off===1?'موعدك غداً':'موعدك اليوم'+(a.time?' الساعة '+a.time:'');
- return{title:head,body:clean1(a.title+' · '+it.org+' · '+it.title)};}
+ return{title:head,body:clean1(a.title+(a.place?' · '+a.place:'')+(a.dept?' · '+a.dept:'')+(it.nb?' · '+it.org+' · '+it.title:''))};}
 function scheduleItem(it){
  for(const a of it.appts||[])for(const off of OFFS){
   const id=remId(a.id,off),at=remTime(a,off);
@@ -594,18 +594,39 @@ function vInv(){
  for(const co of Object.keys(g).sort()){const open=S.openCo===co;
   h+='<div class="card" style="padding:0;overflow:hidden"><div class="row" style="margin:0;border:0;border-radius:0;'+(open?'background:var(--acb)':'')+'" data-act="co" data-co="'+esc(co)+'"><b class="grow" dir="ltr" style="text-align:right">'+esc(co)+'</b><button class="x" style="color:var(--ac);margin-inline-end:6px" data-act="renOrg" data-o="'+esc(co)+'" data-kind="invoice" aria-label="إعادة تسمية">✎</button><span class="s">'+g[co].length+' فاتورة '+(open?'▾':'▸')+'</span></div>'+(open?'<div style="padding:8px">'+g[co].map(itemRow).join('')+'</div>':'')+'</div>';}
  return h;}
+async function lookupPlace(q){
+ const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=ar,nl,en&q='+encodeURIComponent(q));
+ if(!r.ok)throw new Error('http '+r.status);const j=await r.json();
+ return j.map(x=>{const a=x.address||{};const street=[a.road,a.house_number].filter(Boolean).join(' ');const city=[a.postcode,a.city||a.town||a.village||a.municipality].filter(Boolean).join(' ');
+  return{label:[x.name&&x.name!==a.road?x.name:'',street,city].filter(Boolean).join('، ')||x.display_name,type:x.type,cls:x.category||x.class};});}
+const MED=new Set(['hospital','clinic','doctors','dentist','pharmacy','healthcare']);
+const GOV=new Set(['townhall','government','courthouse','police','embassy','public_building','school','university','college']);
+const mapsLink=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
 function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m.hidden=false;
  m.innerHTML='<div class="box" style="max-height:88vh;overflow:auto"><p><b>'+(edit?'تعديل الموعد':'موعد جديد')+'</b></p>'
  +'<label class="l">ما هو الموعد؟</label><input class="in" id="af_t" dir="auto" value="'+esc(v.title)+'" placeholder="مثال: موعد عند الطبيب">'
- +'<label class="l">المكان</label><input class="in" id="af_p" dir="auto" value="'+esc(v.place)+'" placeholder="العنوان أو اسم المكان">'
+ +'<label class="l">المكان</label><input class="in" id="af_p" dir="auto" value="'+esc(v.place)+'" placeholder="اسم المكان (يفضّل بالهولندي أو اللاتيني للبحث)"><div class="rowbtn" style="margin:0 0 6px"><button class="btn sm" data-g="find">📍 اجلب العنوان بالتفصيل</button><button class="btn sm" data-g="map">🗺 افتح بالخرائط</button></div><div id="af_r"></div>'
+ +'<label class="l">القسم / رقم القسم / الطابق / الغرفة</label><input class="in" id="af_x" dir="auto" value="'+esc(v.dept||'')+'" placeholder="مثال: قسم العظام، رقم 12">'
  +'<div class="grid2"><div><label class="l">التاريخ</label><input class="in" id="af_d" type="date" value="'+v.date+'"></div><div><label class="l">الوقت</label><input class="in" id="af_h" type="time" value="'+v.time+'"></div></div>'
  +'<label class="l">ملاحظات</label><textarea class="in" id="af_n" rows="3" dir="auto">'+esc(v.note)+'</textarea>'
  +'<div class="rw" style="flex-wrap:wrap"><button class="btn pri" data-m="ok">حفظ</button>'+(edit&&hasFile?'<button class="btn" data-m="open">فتح الملف</button>':'')+(edit?'<button class="btn warn" data-m="del">حذف</button>':'')+'<button class="btn" data-m="x">إلغاء</button></div></div>';
- m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;
+ let found=[];
+ m.onclick=async e=>{const g=e.target.closest('[data-g]');
+  if(g){const k=g.dataset.g,box=$('#af_r');
+   if(k==='map'){const q=$('#af_p').value.trim();if(!q){toast('اكتب اسم المكان أولاً');return;}if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(mapsLink(q));else window.open(mapsLink(q),'_blank');return;}
+   if(k==='find'){const q=$('#af_p').value.trim();if(!q){toast('اكتب اسم المكان أولاً');return;}box.innerHTML='<div class="s">جارٍ البحث…</div>';
+    try{found=await lookupPlace(q);box.innerHTML=found.length?found.map((f,i)=>'<div class="gsi" data-g="pick" data-i="'+i+'" dir="auto">'+esc(f.label)+'</div>').join(''):'<div class="s" style="color:#b3261e">لم أجد المكان. جرّب كتابة اسمه بالهولندي أو اللاتيني (مثل Flevoziekenhuis) أو افتحه بالخرائط.</div>';}
+    catch(x){box.innerHTML='<div class="s" style="color:#b3261e">تعذّر البحث (يحتاج إنترنت)</div>';}return;}
+   if(k==='pick'){const f=found[+g.dataset.i];$('#af_p').value=f.label;
+    const med=MED.has(f.type)||f.cls==='healthcare',gov=GOV.has(f.type);
+    box.innerHTML='<div class="s" style="color:#0f6d63;font-weight:700">'+(med?'⚠ هذا مكان طبي: أضف اسم القسم أو رقم القسم في الخانة التالية.':gov?'ℹ أضف رقم المكتب/الطابق أو اسم القسم إن وُجد في الخانة التالية.':'تم اختيار العنوان.')+'</div>';
+    if(med||gov){const x=$('#af_x');x.focus();x.placeholder=med?'اسم القسم أو رقمه (إلزامي تقريباً)':'المكتب / الطابق / الشباك';}}
+   return;}
+  const b=e.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;
   if(k==='x'){m.hidden=true;res(null);return;}
   if(k==='del'){m.hidden=true;res({del:true});return;}
   if(k==='open'){m.hidden=true;res({open:true});return;}
-  const r={title:$('#af_t').value.trim(),place:$('#af_p').value.trim(),date:$('#af_d').value,time:$('#af_h').value,note:$('#af_n').value.trim()};
+  const r={title:$('#af_t').value.trim(),place:$('#af_p').value.trim(),dept:$('#af_x').value.trim(),date:$('#af_d').value,time:$('#af_h').value,note:$('#af_n').value.trim()};
   if(!r.title||!r.date){toast('اكتب اسم الموعد والتاريخ');return;}m.hidden=true;res(r);};});}
 /* ---------- voice appointment ---------- */
 const NUMW={واحد:1,واحده:1,اثنين:2,اثنان:2,اتنين:2,ثلاثه:3,تلاته:3,اربعه:4,خمسه:5,سته:6,سبعه:7,ثمانيه:8,تمانيه:8,تسعه:9,عشره:10,عشرين:20,ثلاثين:30};
@@ -686,7 +707,7 @@ async function voiceAppt(){return new Promise(res=>{const m=$('#modal');m.hidden
 const WD=['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 function apptsOn(d){const o=[];for(const it of VIS())for(const a of it.appts||[])if(a.date===d)o.push({a,it});return o.sort((x,y)=>(x.a.time||'').localeCompare(y.a.time||''));}
-function apCard(a,it){return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between"><b>'+(a.time||'طوال اليوم')+'</b><span class="chip">'+esc(it.org)+'</span></div><div style="margin-top:6px">'+esc(a.title)+'</div>'+(a.place?'<div class="s">📍 '+esc(a.place)+'</div>':'')+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'</div>';}
+function apCard(a,it){return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between"><b>'+(a.time||'طوال اليوم')+'</b><span class="chip">'+esc(it.org)+'</span></div><div style="margin-top:6px">'+esc(a.title)+'</div>'+(a.place?'<div class="s">📍 '+esc(a.place)+(a.dept?' — '+esc(a.dept):'')+'</div>':'')+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'</div>';}
 function vCal(){
  S.calM=S.calM||new Date(new Date().getFullYear(),new Date().getMonth(),1);S.calDay=S.calDay||today();
  const m=S.calM,y=m.getFullYear(),mo=m.getMonth(),first=new Date(y,mo,1).getDay(),dim=new Date(y,mo+1,0).getDate();
@@ -705,7 +726,7 @@ function vAppts(){
  h+='<div class="s">تُضاف تلقائياً من أي ورقة فيها موعد</div><div class="sp"></div>';
  if(!up.length)h+='<div class="empty">لا مواعيد قادمة</div>';
  h+=up.map(({a,it})=>{const n=daysTo(a.date);
-  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin:6px 0">'+esc(a.title)+(a.place?' · 📍 '+esc(a.place):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
+  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin:6px 0">'+esc(a.title)+(a.place?' · 📍 '+esc(a.place)+(a.dept?' — '+esc(a.dept):''):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
  if(past.length)h+='<h2>مواعيد منتهية</h2>'+past.slice(0,10).map(({a,it})=>'<div class="row" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'"><div class="grow"><div class="t">'+fd(a.date)+' · '+esc(a.title)+'</div><div class="s" dir="auto">'+esc(it.org)+'</div></div></div>').join('');
  return h;}
 function vSettings(){
@@ -808,15 +829,15 @@ const acts={
  calToday(){S.calM=null;S.calDay=today();render();},
  calDay(d){S.calDay=d.d;render();},
  async voiceAppt(){const p=await voiceAppt();if(!p)return;if(!p.date)toast('لم أفهم التاريخ، اختره يدوياً');await acts.newAppt({d:p.date||today()},p);},
- async newAppt(d,pre){const r=await apptForm(pre?{date:pre.date||d.d||today(),title:pre.title,place:pre.place,time:pre.time,note:pre.note}:{date:d.d||today(),title:'',place:'',time:'',note:''},false);if(!r)return;
-  const it={id:uid(),title:r.title,subject:'',org:'مواعيدي',kind:'doc',source:'other',date:r.date,year:+r.date.slice(0,4),text:r.title+' '+r.place+' '+r.note,nb:0,mimes:[],createdAt:Date.now(),appts:[{id:uid(),date:r.date,time:r.time,title:r.title,place:r.place,note:r.note}]};
+ async newAppt(d,pre){const r=await apptForm(pre?{date:pre.date||d.d||today(),title:pre.title,place:pre.place,dept:'',time:pre.time,note:pre.note}:{date:d.d||today(),title:'',place:'',time:'',note:''},false);if(!r)return;
+  const it={id:uid(),title:r.title,subject:'',org:'مواعيدي',kind:'doc',source:'other',date:r.date,year:+r.date.slice(0,4),text:r.title+' '+r.place+' '+r.note,nb:0,mimes:[],createdAt:Date.now(),appts:[{id:uid(),date:r.date,time:r.time,title:r.title,place:r.place,dept:r.dept,note:r.note}]};
   S.items.push(it);sortItems();await putItem(it);scheduleItem(it);S.calDay=r.date;render();toast('تمت إضافة الموعد');},
  async editAppt(d){const it=S.items.find(i=>i.id===d.id);if(!it)return;const a=(it.appts||[]).find(x=>x.id===d.a);if(!a)return;
-  const r=await apptForm({date:a.date,title:a.title,place:a.place||'',time:a.time||'',note:a.note||''},true,!!it.nb);if(!r)return;
+  const r=await apptForm({date:a.date,title:a.title,place:a.place||'',dept:a.dept||'',time:a.time||'',note:a.note||''},true,!!it.nb);if(!r)return;
   if(r.open){await acts.open({id:it.id});return;}
   cancelAppt(a);
   if(r.del){it.appts=it.appts.filter(x=>x!==a);if(!it.nb&&!it.appts.length){await delItem(it.id);S.items=S.items.filter(x=>x.id!==it.id);}else await putItem(it);render();toast('حُذف الموعد');return;}
-  Object.assign(a,{date:r.date,time:r.time,title:r.title,place:r.place,note:r.note});
+  Object.assign(a,{date:r.date,time:r.time,title:r.title,place:r.place,dept:r.dept,note:r.note});
   if(!it.nb){it.title=r.title;it.date=r.date;it.year=+r.date.slice(0,4);it.text=r.title+' '+r.place+' '+r.note;}
   sortItems();await putItem(it);scheduleItem(it);S.calDay=r.date;render();toast('تم حفظ التعديل');},
  async goFiles(){if(!await gate('files'))return;S.filesOK=true;S.f={year:null,org:null,kind:null,q:''};S.view='home';S.sel=null;render();},
