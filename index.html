@@ -575,6 +575,7 @@ async function fillPreview(it){
 
 /* ---------- actions ---------- */
 function itemEdit(id,path,val){const it=S.items.find(i=>i.id===id);if(!it)return;setPath(it,path,val);
+ if(path==='what'&&val.trim())it.title=val.trim();
  if(path==='date'){it.year=+val.slice(0,4)||it.year;sortItems();}
  putItem(it);scheduleItem(it);render();}
 function setPath(o,p,v){const k=p.split('.');while(k.length>1)o=o[k.shift()];o[k[0]]=v;}
@@ -646,7 +647,7 @@ const acts={
    else{const old=it.nb||1;await putBlob(it.id+':0',blob);for(let i=1;i<old;i++)await delBlob(it.id+':'+i);it.mimes=['application/pdf'];it.nb=1;}
    await putItem(it);render();toast(keep?'أُضيف ملف PDF مدموج (الأصول محفوظة، ملفات الإيميل لا تُحذف)':'تم دمج الصفحات في ملف PDF واحد');}
   catch(e){toast('تعذّر الدمج: '+(e.message||e));}finally{unbusy();}},
- whatAuto(d){const it=S.items.find(i=>i.id===d.id);delete it.what;putItem(it);render();},
+ whatAuto(d){const it=S.items.find(i=>i.id===d.id);delete it.what;it.title=explainDoc(it.text,it.org,it.kind,it.date,it.appts);putItem(it);render();},
  paid(d){const it=S.items.find(i=>i.id===d.id);it.status=it.status==='paid'?'due':'paid';putItem(it);render();},
  async del(d){const it=S.items.find(i=>i.id===d.id);if(isProt(it)){toast('ملفات الإيميل لا تُحذف');return;}if(!await ask('حذف هذا الملف نهائياً من الأرشيف؟'))return;(it.appts||[]).forEach(cancelAppt);
   for(let i=0;i<(it.nb||1);i++)await delBlob(it.id+':'+i);await delItem(it.id);S.items=S.items.filter(i=>i.id!==it.id);S.sel=null;render();toast('تم الحذف');},
