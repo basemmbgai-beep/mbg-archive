@@ -606,6 +606,15 @@ function rememberPlace(typed,label,dept){if(!label)return;const ks=[...new Set([
  let p=S.set.places.find(x=>ks.some(k=>x.keys.includes(k)));
  if(p){p.label=label;p.keys=[...new Set(p.keys.concat(ks))];if(dept)p.dept=dept;}else S.set.places.push({keys:ks,label,dept:dept||''});
  saveSet();}
+const PQ={مستشفي:'ziekenhuis',عياده:'kliniek',بلديه:'gemeente',صيدليه:'apotheek',مدرسه:'school',طبيب:'huisarts',مركز:'centrum',الميره:'Almere',الميرا:'Almere',امستردام:'Amsterdam',ليليستاد:'Lelystad',لينستاد:'Lelystad',زفوله:'Zwolle',اوتريخت:'Utrecht',روتردام:'Rotterdam',لاهاي:'Den Haag',هارلم:'Haarlem',ايندهوفن:'Eindhoven',اميرسفورت:'Amersfoort'};
+const toQuery=t=>nzs(t).split(/\s+/).map(w=>PQ[w]||w).join(' ');
+const DEPTM=[[/فحص دم|تحليل دم|سحب دم|تحاليل|دم/,'Bloedafname (Laboratorium)'],[/اشعه|اشعة|رنتجن|اكس ري|رنين|سونار|تصوير/,'Radiologie'],[/عظام/,'Orthopedie'],[/قلب/,'Cardiologie'],[/عيون|عين/,'Oogheelkunde'],[/انف|اذن|حنجره/,'KNO'],[/جلديه|جلد/,'Dermatologie'],[/نسائيه|نسائية|ولاده|حمل/,'Gynaecologie / Verloskunde'],[/اطفال/,'Kindergeneeskunde'],[/طوارئ|اسعاف/,'Spoedeisende hulp (SEH)'],[/مسالك/,'Urologie'],[/اعصاب/,'Neurologie'],[/باطنيه|باطنية/,'Interne geneeskunde'],[/علاج طبيعي|فيزيو/,'Fysiotherapie'],[/سكر/,'Diabetes'],[/اسنان|سنان/,'Tandarts / Mondzorg'],[/طبيب عائله|دكتور عائله/,'Huisarts']];
+function deptFromTitle(t){const n=nzs(t);const m=DEPTM.find(([re])=>re.test(n));return m?m[1]:'';}
+async function autoFillPlace(text){
+ const sp=findPlace(text);if(sp)return{label:sp.label,alts:[],type:'',cls:'',saved:true};
+ const q=toQuery(text);let res=[];
+ try{res=await lookupPlace(q);if(!res.length&&q!==text)res=await lookupPlace(text);}catch(e){return null;}
+ return res.length?{label:res[0].label,alts:res,type:res[0].type,cls:res[0].cls}:null;}
 const MED=new Set(['hospital','clinic','doctors','dentist','pharmacy','healthcare']);
 const GOV=new Set(['townhall','government','courthouse','police','embassy','public_building','school','university','college']);
 const mapsLink=q=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(q);
@@ -618,7 +627,13 @@ function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m
  +'<label class="l">ملاحظات</label><textarea class="in" id="af_n" rows="3" dir="auto">'+esc(v.note)+'</textarea>'
  +'<div class="rw" style="flex-wrap:wrap"><button class="btn pri" data-m="ok">حفظ</button>'+(edit&&hasFile?'<button class="btn" data-m="open">فتح الملف</button>':'')+(edit?'<button class="btn warn" data-m="del">حذف</button>':'')+'<button class="btn" data-m="x">إلغاء</button></div></div>';
  let found=[];let typed=v.typed||v.place||'';
- const pi=$('#af_p');if(pi)pi.addEventListener('change',()=>{const sp=findPlace(pi.value);if(sp&&sp.label!==pi.value){typed=pi.value;pi.value=sp.label;if(sp.dept&&!$('#af_x').value)$('#af_x').placeholder='آخر مرة هنا: '+sp.dept;toast('تم استخدام العنوان المحفوظ');}else if(!sp)typed=pi.value;});
+ const showAlts=(alts,msg)=>{found=alts;$('#af_r').innerHTML=(msg?'<div class="s" style="color:#0f6d63;font-weight:700">'+msg+'</div>':'')+(alts.length>1?'<div class="s">أماكن أخرى مشابهة (اضغط لتغيير العنوان):</div>'+alts.slice(1).map((f,i)=>'<div class="gsi" data-g="pick" data-i="'+(i+1)+'" dir="auto">'+esc(f.label)+'</div>').join(''):'');};
+ const deptHint=(med)=>{const x=$('#af_x');const dd=deptFromTitle($('#af_t').value);if(dd&&!x.value){x.value=dd;}if(med){x.focus();x.placeholder='أضف رقم القسم أو الغرفة يدوياً';}};
+ if(v.alts&&v.alts.length){showAlts(v.alts,'تم جلب العنوان تلقائياً'+(v.med?' — القسم: أضف رقم القسم يدوياً':'')+'');}
+ const pi=$('#af_p');if(pi)pi.addEventListener('change',()=>{const sp=findPlace(pi.value);if(sp&&sp.label!==pi.value){typed=pi.value;pi.value=sp.label;if(sp.dept&&!$('#af_x').value)$('#af_x').placeholder='آخر مرة هنا: '+sp.dept;toast('تم استخدام العنوان المحفوظ');deptHint(false);return;}
+  if(sp||!pi.value.trim())return;typed=pi.value;$('#af_r').innerHTML='<div class="s">جارٍ جلب العنوان…</div>';
+  autoFillPlace(pi.value).then(f=>{if(!f){$('#af_r').innerHTML='<div class="s" style="color:#b3261e">لم أجد عنواناً. اكتب اسم المكان بالهولندي أو اللاتيني.</div>';return;}pi.value=f.label;const med=MED.has(f.type)||f.cls==='healthcare';showAlts(f.alts,'تم جلب العنوان تلقائياً'+(med?' — القسم: أضف رقم القسم يدوياً':''));deptHint(med);});});
+ const ti=$('#af_t');if(ti)ti.addEventListener('change',()=>{const x=$('#af_x');if(!x.value){const dd=deptFromTitle(ti.value);if(dd)x.value=dd;}});
  m.onclick=async e=>{const g=e.target.closest('[data-g]');
   if(g){const k=g.dataset.g,box=$('#af_r');
    if(k==='map'){const q=$('#af_p').value.trim();if(!q){toast('اكتب اسم المكان أولاً');return;}if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(mapsLink(q));else window.open(mapsLink(q),'_blank');return;}
@@ -837,7 +852,9 @@ const acts={
  calToday(){S.calM=null;S.calDay=today();render();},
  calDay(d){S.calDay=d.d;render();},
  async voiceAppt(){const p=await voiceAppt();if(!p)return;if(!p.date)toast('لم أفهم التاريخ، اختره يدوياً');await acts.newAppt({d:p.date||today()},p);},
- async newAppt(d,pre){if(pre&&pre.place){const sp=findPlace(pre.place);if(sp){pre.typed=pre.place;pre.place=sp.label;}}const r=await apptForm(pre?{date:pre.date||d.d||today(),title:pre.title,place:pre.place,typed:pre.typed||pre.place,dept:'',time:pre.time,note:pre.note}:{date:d.d||today(),title:'',place:'',time:'',note:''},false);if(!r)return;
+ async newAppt(d,pre){if(pre&&pre.place){toast('جاري جلب العنوان…');const f=await autoFillPlace(pre.place);if(f){pre.typed=pre.place;pre.place=f.label;pre.alts=f.alts;pre.med=MED.has(f.type)||f.cls==='healthcare';}}
+  if(pre){pre.dept=deptFromTitle(pre.title+' '+(pre.note||''));}
+  const r=await apptForm(pre?{date:pre.date||d.d||today(),title:pre.title,place:pre.place,typed:pre.typed||pre.place,alts:pre.alts,med:pre.med,dept:pre.dept||'',time:pre.time,note:pre.note}:{date:d.d||today(),title:'',place:'',time:'',note:''},false);if(!r)return;
   const it={id:uid(),title:r.title,subject:'',org:'مواعيدي',kind:'doc',source:'other',date:r.date,year:+r.date.slice(0,4),text:r.title+' '+r.place+' '+r.note,nb:0,mimes:[],createdAt:Date.now(),appts:[{id:uid(),date:r.date,time:r.time,title:r.title,place:r.place,dept:r.dept,note:r.note}]};
   if(r.place)rememberPlace(r.typed,r.place,r.dept);
   S.items.push(it);sortItems();await putItem(it);scheduleItem(it);S.calDay=r.date;render();toast('تمت إضافة الموعد');},
