@@ -93,6 +93,9 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 #lockscr .dots{margin:0}#lockscr .lkc{margin-top:12px;background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:12px;padding:10px 18px;font:600 15px inherit;font-family:inherit}
 .launch{min-height:80vh;display:flex;flex-direction:column;justify-content:center;gap:16px}.launch .lt{font-size:24px;font-weight:800;text-align:center;margin-bottom:12px}
 .lbtn{border:0;border-radius:20px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.1);padding:24px 18px;font:800 22px inherit;font-family:inherit;color:#0f6d63;display:flex;flex-direction:column;align-items:center;gap:4px}.lbtn.big{background:#0f6d63;color:#fff;padding:34px 18px}.lbtn small{font:500 14px inherit;font-family:inherit;opacity:.85}.lbtn .li{font-size:34px}
+.calh{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.calg .wd{text-align:center;font-size:12px;color:#667;padding:4px 0}
+.cd{min-height:68px;border-radius:8px;background:#fff;padding:3px;overflow:hidden;cursor:pointer;border:1px solid #e8e3d6}.cd.e{background:none;border:0;cursor:default}.cd .dn{font-weight:700;font-size:13px;text-align:center;margin-bottom:2px}
+.cd.td .dn{background:#0f6d63;color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;margin:0 auto 2px}.cd.sel{outline:2px solid #0f6d63}.ce{background:#e9967a;color:#fff;border-radius:4px;font-size:10px;padding:1px 3px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cm{font-size:10px;color:#667;text-align:center}
 </style>
 </head>
 <body>
@@ -591,9 +594,26 @@ function vInv(){
  for(const co of Object.keys(g).sort()){const open=S.openCo===co;
   h+='<div class="card" style="padding:0;overflow:hidden"><div class="row" style="margin:0;border:0;border-radius:0;'+(open?'background:var(--acb)':'')+'" data-act="co" data-co="'+esc(co)+'"><b class="grow" dir="ltr" style="text-align:right">'+esc(co)+'</b><button class="x" style="color:var(--ac);margin-inline-end:6px" data-act="renOrg" data-o="'+esc(co)+'" data-kind="invoice" aria-label="إعادة تسمية">✎</button><span class="s">'+g[co].length+' فاتورة '+(open?'▾':'▸')+'</span></div>'+(open?'<div style="padding:8px">'+g[co].map(itemRow).join('')+'</div>':'')+'</div>';}
  return h;}
+const WD=['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+function apptsOn(d){const o=[];for(const it of VIS())for(const a of it.appts||[])if(a.date===d)o.push({a,it});return o.sort((x,y)=>(x.a.time||'').localeCompare(y.a.time||''));}
+function apCard(a,it){return '<div class="card" data-act="open" data-id="'+it.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between"><b>'+(a.time||'طوال اليوم')+'</b><span class="chip">'+esc(it.org)+'</span></div><div style="margin-top:6px">'+esc(a.title)+'</div><div class="s" dir="auto">'+esc(it.title)+'</div></div>';}
+function vCal(){
+ S.calM=S.calM||new Date(new Date().getFullYear(),new Date().getMonth(),1);S.calDay=S.calDay||today();
+ const m=S.calM,y=m.getFullYear(),mo=m.getMonth(),first=new Date(y,mo,1).getDay(),dim=new Date(y,mo+1,0).getDate();
+ const by={};for(const it of VIS())for(const a of it.appts||[]){(by[a.date]=by[a.date]||[]).push({a,it});}
+ let h='<div class="calh"><button class="btn sm" data-act="calPrev">‹</button><b>'+new Intl.DateTimeFormat('ar-u-nu-latn',{month:'long',year:'numeric'}).format(m)+'</b><button class="btn sm" data-act="calNext">›</button><button class="btn sm" data-act="calToday">اليوم</button></div><div class="calg">'+WD.map(w=>'<div class="wd">'+w+'</div>').join('');
+ for(let i=0;i<first;i++)h+='<div class="cd e"></div>';
+ for(let d=1;d<=dim;d++){const k=y+'-'+pad(mo+1)+'-'+pad(d),ev=by[k]||[];
+  h+='<div class="cd'+(k===today()?' td':'')+(k===S.calDay?' sel':'')+'" data-act="calDay" data-d="'+k+'"><div class="dn">'+d+'</div>'+ev.slice(0,2).map(e=>'<div class="ce" dir="auto">'+esc(e.a.title)+'</div>').join('')+(ev.length>2?'<div class="cm">+'+(ev.length-2)+'</div>':'')+'</div>';}
+ h+='</div><h2>'+fd(S.calDay)+'</h2>';
+ const day=apptsOn(S.calDay);h+=day.length?day.map(({a,it})=>apCard(a,it)).join(''):'<div class="empty">لا مواعيد في هذا اليوم</div>';
+ return h+'<div class="rowbtn"><button class="btn pri" data-act="newAppt" data-d="'+S.calDay+'">+ موعد جديد بهذا اليوم</button></div>';}
 function vAppts(){
- const up=upcoming(),past=pastAppts();
- let h='<h1>المواعيد</h1><div class="s">تُضاف تلقائياً من أي ورقة فيها موعد</div><div class="sp"></div>';
+ const up=upcoming(),past=pastAppts();S.apView=S.apView||'list';
+ let h='<h1>المواعيد</h1><div class="rowbtn" style="margin:0 0 10px"><button class="btn sm '+(S.apView==='list'?'pri':'')+'" data-act="apView" data-v="list">قائمة</button><button class="btn sm '+(S.apView==='cal'?'pri':'')+'" data-act="apView" data-v="cal">تقويم</button><button class="btn sm" data-act="newAppt" data-d="'+(S.calDay||today())+'">+ موعد جديد</button></div>';
+ if(S.apView==='cal')return h+vCal();
+ h+='<div class="s">تُضاف تلقائياً من أي ورقة فيها موعد</div><div class="sp"></div>';
  if(!up.length)h+='<div class="empty">لا مواعيد قادمة</div>';
  h+=up.map(({a,it})=>{const n=daysTo(a.date);
   return '<div class="card" data-act="open" data-id="'+it.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin:6px 0">'+esc(a.title)+' · <span dir="ltr">'+esc(it.org)+'</span></div><div class="s" dir="auto">'+esc(it.title)+'</div><div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
@@ -691,6 +711,16 @@ const acts={
  org(d){S.f={year:+d.y,org:d.o,kind:null,q:''};S.view='list';S.sel=null;render();},
  co(d){S.openCo=S.openCo===d.co?null:d.co;render();},
  gsAll(d){S.f.q=d.q;S.view='list';S.sel=null;render();},
+ apView(d){S.apView=d.v;render();},
+ calPrev(){S.calM=new Date(S.calM.getFullYear(),S.calM.getMonth()-1,1);render();},
+ calNext(){S.calM=new Date(S.calM.getFullYear(),S.calM.getMonth()+1,1);render();},
+ calToday(){S.calM=null;S.calDay=today();render();},
+ calDay(d){S.calDay=d.d;render();},
+ async newAppt(d){const m=$('#modal');m.hidden=false;
+  m.innerHTML='<div class="box"><p>موعد جديد ('+fd(d.d)+')</p><input class="in" id="na" dir="auto" placeholder="عنوان الموعد"><input class="in" id="nt" type="time"><input class="in" id="nd" type="date" value="'+d.d+'"><div class="rw"><button class="btn pri" data-m="ok">حفظ</button><button class="btn" data-m="x">إلغاء</button></div></div>';
+  const r=await new Promise(res=>{m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v={t:($('#na').value||'').trim(),tm:$('#nt').value,dt:$('#nd').value};m.hidden=true;res(b.dataset.m==='ok'&&v.t&&v.dt?v:null);};});
+  if(!r)return;const it={id:uid(),title:r.t,subject:'',org:'مواعيدي',kind:'doc',source:'other',date:r.dt,year:+r.dt.slice(0,4),text:r.t,nb:0,mimes:[],createdAt:Date.now(),appts:[{id:uid(),date:r.dt,time:r.tm||'',title:r.t}]};
+  S.items.push(it);sortItems();await putItem(it);scheduleItem(it);S.calDay=r.dt;render();toast('تمت إضافة الموعد');},
  async goFiles(){if(!await gate('files'))return;S.filesOK=true;S.f={year:null,org:null,kind:null,q:''};S.view='home';S.sel=null;render();},
  goAppts(){S.view='appts';S.sel=null;render();},
  async open(d){if(!wide()&&!S.filesOK){if(!await gate('files'))return;S.filesOK=true;}const it=S.items.find(i=>i.id===d.id);if(lockedNow(it)){const pw=await askPass('هذا الملف مقفل بكلمة سر');if(!pw)return;if(!await chkLock(it.lock,pw)){toast('كلمة السر غير صحيحة');return;}S.unl.add(it.id);}S.sel=d.id;render();},
