@@ -807,7 +807,7 @@ function mgmtData(){
 function vMgmt(){S.mg=S.mg||{sort:'n',open:null};const all=mgmtData();
  const mo=today().slice(0,7),tot=all.reduce((s,x)=>s+x.n,0),thisM=all.reduce((s,x)=>s+x.ev.filter(e=>e.date.startsWith(mo)).length,0);
  const list=all.slice().sort(S.mg.sort==='n'?(a,b)=>b.n-a.n||b.last.localeCompare(a.last):(a,b)=>b.last.localeCompare(a.last));
- let h='<h1>إدارة</h1><div class="grid2"><div class="card"><div class="s">إجمالي المشاوير والزيارات</div><b style="font-size:26px">'+tot+'</b></div><div class="card"><div class="s">هذا الشهر</div><b style="font-size:26px">'+thisM+'</b></div></div>'
+ let h=vSites()+'<h1>إدارة</h1><div class="grid2"><div class="card"><div class="s">إجمالي المشاوير والزيارات</div><b style="font-size:26px">'+tot+'</b></div><div class="card"><div class="s">هذا الشهر</div><b style="font-size:26px">'+thisM+'</b></div></div>'
  +'<div class="grid2"><div class="card"><div class="s">عدد الأماكن</div><b style="font-size:22px">'+all.length+'</b></div><div class="card"><div class="s">الأكثر زيارة</div><b dir="auto">'+(list[0]?esc(list[0].label)+' ('+list[0].n+')':'—')+'</b></div></div>'
  +'<div class="rowbtn" style="margin:6px 0"><button class="btn sm '+(S.mg.sort==='n'?'pri':'')+'" data-act="mgSort" data-v="n">الأكثر زيارة</button><button class="btn sm '+(S.mg.sort==='d'?'pri':'')+'" data-act="mgSort" data-v="d">الأحدث</button></div>'
  +'<div class="s" style="margin-bottom:8px">يُحسب كل فتح لعنوان بالخرائط من التطبيق مشواراً، وكل زيارة تسجّلها يدوياً، وكل موعد منتهٍ له مكان.</div>';
@@ -910,6 +910,19 @@ function scanMenu(){const m=$('#modal');m.hidden=false;
   if(k==='cal'||k==='sms'){if(ANDROID&&ANDROID.scanPhone){busy('جاري القراءة…',.3);ANDROID.scanPhone(k);}else toast('هذه الميزة تعمل في تطبيق الأندرويد فقط، استعمل «لصق نص»');}
   else if(k==='txt'){const r=await askText('الصق هنا نص الرسالة أو المحادثة (واتساب / إيميل)');if(r)await handleCands(apptsFromText(r,'نص ملصوق'),'txt');}};}
 function askText(msg){return new Promise(res=>{const m=$('#modal');m.hidden=false;m.innerHTML='<div class="box"><p>'+esc(msg)+'</p><textarea class="in" id="at_t" rows="8" dir="auto"></textarea><div class="rw"><button class="btn pri" data-m="ok">ابحث</button><button class="btn" data-m="x">إلغاء</button></div></div>';m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v=$('#at_t').value;m.hidden=true;res(b.dataset.m==='ok'&&v.trim()?v:null);};});}
+/* ---------- websites (hospital portals etc.) ---------- */
+S.siteQueue=[];
+window.__sitePage=async(name,text)=>{if(!text||!text.trim()){toast('الصفحة فاضية أو ما انقرأت');return;}
+ const c=apptsFromText(text,'موقع '+name);if(!c.length){toast('ما لقيت مواعيد بهذه الصفحة. تنقّل لصفحة المواعيد ثم اضغط سحب مرة ثانية');}else await handleCands(c,'site:'+name);};
+window.__siteFile=(name,fname,mime,b64)=>{try{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);
+ const ext=mime==='application/pdf'?'.pdf':mime.includes('png')?'.png':'.jpg';const nm=(safeN(fname).replace(/\.(pdf|jpe?g|png)$/i,''))+ext;
+ const key=name+'|'+nm+'|'+u.length;S.set.siteSeen=S.set.siteSeen||{};if(S.set.siteSeen[key])return;S.set.siteSeen[key]=1;saveSet();
+ S.siteQueue.push(new File([u],nm,{type:mime}));toast('تم سحب ملف: '+nm+' ('+S.siteQueue.length+' بالانتظار)');nextSiteFile();}catch(e){}};
+function nextSiteFile(){if(!S.siteQueue.length||S.view==='review')return;const f=S.siteQueue.shift();processFiles([f],'other');}
+const siteList=()=>S.set.sites||[];
+function vSites(){return '<h2>مواقع وحسابات (مستشفى، جهات…)</h2><div class="s" style="margin-bottom:6px">أضف الموقع، افتحه وسجّل دخولك بنفسك، ثم اضغط «سحب البيانات» لأخذ المواعيد والملفات من الصفحة المفتوحة. كلمات السر ما بتنحفظ بالبرنامج.</div>'
+ +siteList().map(x=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:6px"><div class="grow"><b dir="auto">'+esc(x.name)+'</b><div class="s" dir="ltr">'+esc(x.url)+'</div></div><button class="btn sm pri" data-act="siteOpen" data-id="'+x.id+'">فتح</button><button class="btn sm warn" data-act="siteDel" data-id="'+x.id+'">✕</button></div></div>').join('')
+ +'<button class="btn" data-act="siteAdd">+ إضافة موقع</button><div class="sp"></div>';}
 function vSettings(){
  const nOk=ANDROID?ANDROID.canNotify():('Notification' in window&&Notification.permission==='granted');
  return '<h1>الإعدادات</h1><div class="s" dir="ltr" style="text-align:right">v'+VERSION+'</div>'
@@ -1036,6 +1049,9 @@ const acts={
  favTick(d){const a=S.fv.pick=S.fv.pick||[];const i=a.indexOf(d.id);if(i<0)a.push(d.id);else a.splice(i,1);render();},
  favAll(){const ids=fvPlaces(S.fv.folder).map(x=>x.id);S.fv.pick=(S.fv.pick||[]).length===ids.length?[]:ids;render();},
  favShare(){const ps=(S.fv.pick||[]).map(mget).filter(Boolean);if(!ps.length){toast('حدّد عنواناً واحداً على الأقل');return;}shareFlow(ps);},
+ async siteAdd(){const a=await askName('اسم الموقع (مثال: مستشفى الميرا)','',['التالي']);if(!a)return;const u=await askName('رابط الموقع','https://',['إضافة']);if(!u)return;let url=u.v.trim();if(!/^https?:\/\//i.test(url))url='https://'+url;S.set.sites=siteList().concat([{id:uid(),name:a.v,url}]);saveSet();render();},
+ siteOpen(d){const x=siteList().find(y=>y.id===d.id);if(!x)return;if(ANDROID&&ANDROID.openSite)ANDROID.openSite(x.name,x.url);else window.open(x.url,'_blank');},
+ async siteDel(d){if(!await ask('حذف هذا الموقع من القائمة؟'))return;S.set.sites=siteList().filter(y=>y.id!==d.id);saveSet();render();},
  scanMenu(){scanMenu();},
  favGo(d){S.fv=S.fv||{folder:null,mode:'list',edit:false};S.fv.folder=d.id||null;render();},
  favMode(d){S.fv.mode=d.v;render();},
@@ -1084,12 +1100,12 @@ const acts={
  rvDel(d){S.review.appts.splice(+d.i,1);render();},
  async rvLow(){S.review.org='غير مهم';S.review.kind='doc';await acts.rvSave();},
  ghSync(){ghSync();},
- rvCancel(){S.review=null;S.view='home';render();},
+ rvCancel(){S.review=null;S.view='home';render();setTimeout(nextSiteFile,300);},
  async rvSave(){const R=S.review;const org=clean1(R.org)||'غير مصنّف';
   const it={id:R.id,title:clean1(R.title)||'ورقة',subject:clean1(R.subject||''),org,date:R.date||today(),year:+(R.date||today()).slice(0,4),kind:R.kind,source:R.source,status:R.kind==='invoice'?'due':'',mailLink:R.mailLink||'',text:R.text,mimes:R.mimes,nb:R.blobs.length,appts:R.appts.filter(a=>a.date),account:'',createdAt:Date.now()};
   try{for(let i=0;i<R.blobs.length;i++)await putBlob(R.id+':'+i,R.blobs[i]);await putItem(it);}catch(e){toast('تعذّر الحفظ: '+e.message);return;}
   S.items.push(it);sortItems();scheduleItem(it);S.review=null;S.sel=it.id;S.view=it.kind==='invoice'?'inv':'home';if(it.kind==='invoice')S.openCo=it.org;
-  render();toast('تم الحفظ'+(it.appts.length?' وأُضيف '+it.appts.length+' موعد مع التنبيهات':''));},
+  setTimeout(nextSiteFile,600);render();toast('تم الحفظ'+(it.appts.length?' وأُضيف '+it.appts.length+' موعد مع التنبيهات':''));},
  sugg(d){const it=S.items.find(i=>i.id===d.id);it.title=suggestName(it.text,it.org,it.kind,it.date);putItem(it);render();toast('الاسم المقترح: '+it.title);},
  copyTr(d){copyText(S.items.find(i=>i.id===d.id).trans);},
  async translate(d){const it=S.items.find(i=>i.id===d.id);

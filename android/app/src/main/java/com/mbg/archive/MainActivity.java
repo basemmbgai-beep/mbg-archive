@@ -112,6 +112,115 @@ public class MainActivity extends Activity {
 
     private String pendingScan = null;
 
+    private void siteJs(final String js) {
+        runOnUiThread(new Runnable() {
+            public void run() { web.evaluateJavascript(js, null); }
+        });
+    }
+
+    private void showSite(final String name, final String url) {
+        final android.app.Dialog dlg = new android.app.Dialog(MainActivity.this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        android.widget.LinearLayout root = new android.widget.LinearLayout(MainActivity.this);
+        root.setOrientation(android.widget.LinearLayout.VERTICAL);
+        root.setBackgroundColor(0xFFFFFFFF);
+        android.widget.LinearLayout bar = new android.widget.LinearLayout(MainActivity.this);
+        bar.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+        bar.setPadding(8, 30, 8, 8);
+        android.widget.Button pull = new android.widget.Button(MainActivity.this);
+        pull.setText("سحب البيانات من هذه الصفحة");
+        android.widget.Button close = new android.widget.Button(MainActivity.this);
+        close.setText("إغلاق");
+        bar.addView(pull, new android.widget.LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        bar.addView(close, new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.WRAP_CONTENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT));
+        final WebView sw = new WebView(MainActivity.this);
+        WebSettings st = sw.getSettings();
+        st.setJavaScriptEnabled(true);
+        st.setDomStorageEnabled(true);
+        android.webkit.CookieManager.getInstance().setAcceptCookie(true);
+        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(sw, true);
+        sw.setWebViewClient(new android.webkit.WebViewClient());
+        root.addView(bar);
+        root.addView(sw, new android.widget.LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
+        dlg.setContentView(root);
+        dlg.setOnKeyListener(new android.content.DialogInterface.OnKeyListener() {
+            public boolean onKey(android.content.DialogInterface d, int code, android.view.KeyEvent ev) {
+                if (code == android.view.KeyEvent.KEYCODE_BACK && ev.getAction() == android.view.KeyEvent.ACTION_UP) {
+                    if (sw.canGoBack()) sw.goBack(); else { sw.destroy(); dlg.dismiss(); }
+                    return true;
+                }
+                return false;
+            }
+        });
+        close.setOnClickListener(new android.view.View.OnClickListener() {
+            public void onClick(android.view.View v) { sw.destroy(); dlg.dismiss(); }
+        });
+        pull.setOnClickListener(new android.view.View.OnClickListener() {
+            public void onClick(android.view.View v) {
+                String js = "(function(){var a=[].slice.call(document.querySelectorAll('a[href]')).map(function(x){return {h:x.href,t:(x.innerText||x.title||'').trim().slice(0,80)};}).filter(function(x){return /\\.(pdf|docx?|jpe?g|png)(\\?|#|$)/i.test(x.h)||/download|bijlage|attachment|document|brief|uitslag|pdf/i.test(x.h+' '+x.t);});return JSON.stringify({url:location.href,title:document.title,text:document.body.innerText.slice(0,60000),links:a.slice(0,25)});})()";
+                sw.evaluateJavascript(js, new ValueCallback<String>() {
+                    public void onReceiveValue(String value) {
+                        try {
+                            Object o = new org.json.JSONTokener(value).nextValue();
+                            String s = String.valueOf(o);
+                            JSONObject page = new JSONObject(s);
+                            siteJs("window.__sitePage&&window.__sitePage(" + JSONObject.quote(name) + "," + JSONObject.quote(page.optString("text")) + ")");
+                            downloadSiteFiles(name, page.optJSONArray("links"), sw.getSettings().getUserAgentString());
+                        } catch (Exception e) {
+                            siteJs("window.__sitePage&&window.__sitePage(" + JSONObject.quote(name) + ",\"\")");
+                        }
+                    }
+                });
+            }
+        });
+        dlg.show();
+        sw.loadUrl(url);
+    }
+
+    private void downloadSiteFiles(final String name, final org.json.JSONArray links, final String ua) {
+        if (links == null) return;
+        new Thread(new Runnable() {
+            public void run() {
+                for (int i = 0; i < links.length(); i++) {
+                    try {
+                        JSONObject l = links.getJSONObject(i);
+                        String u = l.optString("h");
+                        if (!u.startsWith("http")) continue;
+                        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u).openConnection();
+                        String ck = android.webkit.CookieManager.getInstance().getCookie(u);
+                        if (ck != null) c.setRequestProperty("Cookie", ck);
+                        c.setRequestProperty("User-Agent", ua);
+                        c.setInstanceFollowRedirects(true);
+                        c.setConnectTimeout(15000);
+                        c.setReadTimeout(30000);
+                        String mime = c.getContentType();
+                        if (c.getResponseCode() != 200 || mime == null) continue;
+                        mime = mime.split(";")[0].trim().toLowerCase();
+                        if (!(mime.equals("application/pdf") || mime.startsWith("image/") || mime.equals("application/octet-stream"))) continue;
+                        int len = c.getContentLength();
+                        if (len > 8 * 1024 * 1024) continue;
+                        java.io.InputStream in = c.getInputStream();
+                        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                        byte[] buf = new byte[8192];
+                        int n;
+                        while ((n = in.read(buf)) > 0) {
+                            bo.write(buf, 0, n);
+                            if (bo.size() > 8 * 1024 * 1024) break;
+                        }
+                        in.close();
+                        if (bo.size() > 8 * 1024 * 1024 || bo.size() == 0) continue;
+                        if (mime.equals("application/octet-stream")) mime = u.toLowerCase().contains(".pdf") ? "application/pdf" : "image/jpeg";
+                        String fname = l.optString("t");
+                        if (fname.length() == 0) fname = u.substring(u.lastIndexOf('/') + 1);
+                        String b64 = android.util.Base64.encodeToString(bo.toByteArray(), android.util.Base64.NO_WRAP);
+                        siteJs("window.__siteFile&&window.__siteFile(" + JSONObject.quote(name) + "," + JSONObject.quote(fname) + "," + JSONObject.quote(mime) + "," + JSONObject.quote(b64) + ")");
+                    } catch (Exception e) {
+                    }
+                }
+            }
+        }).start();
+    }
+
+
     private void scanJs(final String kind, final String json) {
         runOnUiThread(new Runnable() {
             public void run() {
@@ -382,6 +491,12 @@ public class MainActivity extends Activity {
                     }
                     runScan(kind);
                 }
+            });
+        }
+        @JavascriptInterface
+        public void openSite(final String name, final String url) {
+            runOnUiThread(new Runnable() {
+                public void run() { showSite(name, url); }
             });
         }
         @JavascriptInterface
