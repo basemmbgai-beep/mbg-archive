@@ -637,6 +637,8 @@ async function lookupPlace(q,lang){const sep=lang==='ar'||!lang?'،':',';const a
   const ex=x.extratags||{};return{label:[x.name&&x.name!==a.road?x.name:'',street,city].filter(Boolean).join(sep+' ')||x.display_name,type:x.type,cls:x.category||x.class,name:x.name||'',addr:[street,city].filter(Boolean).join(sep+' '),city:a.city||a.town||a.village||a.municipality||'',phone:ex.phone||ex['contact:phone']||'',web:ex.website||ex['contact:website']||'',hours:ex.opening_hours||''};});}
 S.set.places=S.set.places||[];
 const plKey=t=>nzs(t).replace(/\s+/g,' ').trim();
+(function seedPlaces(){if(S.set.seed1)return;const L='Hospitaalweg 1, 1315 RA Almere';const ks=['مستشفى الميرا','مستشفى المير','مستشفى الميرة','ziekenhuis almere','flevoziekenhuis','flevoziekenhuis almere','almere ziekenhuis','almere hospital','hospitaal almere'].map(plKey).filter(Boolean);
+ const p=S.set.places.find(x=>ks.some(k=>x.keys.includes(k)));if(p){p.keys=[...new Set(p.keys.concat(ks))];}else S.set.places.push({keys:ks,label:L,dept:''});S.set.seed1=1;saveSet();})();
 function findPlace(t){const k=plKey(t);if(!k)return null;return S.set.places.find(p=>p.keys.includes(k))||null;}
 function rememberPlace(typed,label,dept){if(!label)return;const ks=[...new Set([plKey(typed),plKey(label)].filter(Boolean))];
  let p=S.set.places.find(x=>ks.some(k=>x.keys.includes(k)));
