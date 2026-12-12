@@ -291,6 +291,17 @@ public class MainActivity extends Activity {
             web.evaluateJavascript("window.__speech&&window.__speech(" + JSONObject.quote(kind) + "," + JSONObject.quote(text) + ")", null);
         }
         @JavascriptInterface
+        public void openMap(final String q) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("geo:0,0?q=" + android.net.Uri.encode(q)));
+                        startActivity(android.content.Intent.createChooser(i, "افتح العنوان بـ"));
+                    } catch (Exception e) {}
+                }
+            });
+        }
+        @JavascriptInterface
         public boolean canBio() {
             if (android.os.Build.VERSION.SDK_INT < 28) return false;
             try {

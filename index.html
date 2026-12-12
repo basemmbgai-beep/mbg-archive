@@ -96,6 +96,8 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 .calh{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px}.calg{display:grid;grid-template-columns:repeat(7,1fr);gap:3px}.calg .wd{text-align:center;font-size:12px;color:#667;padding:4px 0}
 .cd{min-height:68px;border-radius:8px;background:#fff;padding:3px;overflow:hidden;cursor:pointer;border:1px solid #e8e3d6}.cd.e{background:none;border:0;cursor:default}.cd .dn{font-weight:700;font-size:13px;text-align:center;margin-bottom:2px}
 .cd.td .dn{background:#0f6d63;color:#fff;border-radius:50%;width:22px;height:22px;line-height:22px;margin:0 auto 2px}.cd.sel{outline:2px solid #0f6d63}.ce{background:#e9967a;color:#fff;border-radius:4px;font-size:10px;padding:1px 3px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cm{font-size:10px;color:#667;text-align:center}
+.fgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.fcard{background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 6px rgba(0,0,0,.1)}.fimg{height:110px;background:#dfe9e6 center/cover;display:flex;align-items:center;justify-content:center;font-size:34px;cursor:pointer}.fb{padding:8px}.fb .t{font-weight:700;cursor:pointer}
+.fphoto{height:180px;border-radius:14px;background:#dfe9e6 center/cover;display:flex;align-items:center;justify-content:center;color:#0f6d63;font-weight:700;cursor:pointer}.maplink{color:#0f6d63;text-decoration:underline;cursor:pointer}.row .ico.hasimg{background-size:cover;background-position:center}
 </style>
 </head>
 <body>
@@ -109,6 +111,7 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 <div id="modal" hidden></div>
 <div id="toast"></div>
 <div id="lockscr" hidden></div>
+<input type="file" id="fph" accept="image/*" hidden>
 <input type="file" id="fi" multiple accept="image/*,application/pdf" hidden>
 <script>
 'use strict';
@@ -135,8 +138,8 @@ const saveSet=()=>localStorage.setItem('mbg_set',JSON.stringify(S.set));
 
 /* ---------- storage ---------- */
 let db;
-function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('mbgarchive',1);
- r.onupgradeneeded=()=>{const d=r.result;d.createObjectStore('items',{keyPath:'id'});d.createObjectStore('blobs');};
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('mbgarchive',2);
+ r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('items'))d.createObjectStore('items',{keyPath:'id'});if(!d.objectStoreNames.contains('blobs'))d.createObjectStore('blobs');if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta',{keyPath:'id'});};
  r.onsuccess=()=>{db=r.result;res();};r.onerror=()=>rej(r.error);});}
 function idb(store,mode,fn){return new Promise((res,rej)=>{const t=db.transaction(store,mode);const r=fn(t.objectStore(store));
  t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);});}
@@ -145,7 +148,9 @@ const delItem=id=>idb('items','readwrite',s=>s.delete(id));
 const putBlob=(k,b)=>idb('blobs','readwrite',s=>s.put(b,k));
 const getBlob=k=>idb('blobs','readonly',s=>s.get(k));
 const delBlob=k=>idb('blobs','readwrite',s=>s.delete(k));
-async function loadAll(){S.items=await idb('items','readonly',s=>s.getAll())||[];sortItems();}
+async function loadAll(){S.items=await idb('items','readonly',s=>s.getAll())||[];sortItems();S.meta=await idb('meta','readonly',s=>s.getAll())||[];}
+const putMeta=o=>idb('meta','readwrite',s=>s.put(o));
+const delMeta=id=>idb('meta','readwrite',s=>s.delete(id));
 const sortItems=()=>S.items.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.createdAt-a.createdAt);
 
 /* ---------- analysis ---------- */
@@ -331,7 +336,7 @@ window.__bioDone=ok=>{if(GW.bio)GW.bio(ok);};
 let hideAt=0,gating=false;
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){hideAt=Date.now();return;}
  if(hideAt&&Date.now()-hideAt>60000&&!gating){gating=true;S.filesOK=false;S.sel=null;if(!wide())S.view='launch';render();await gate('start');gating=false;}});
-const vLaunch=()=>{const nx=upcoming()[0];return '<div class="launch"><div class="lt">أرشيف الجهات الرسمية</div><button class="lbtn big" data-act="goFiles"><span class="li">📁</span>ملفاتي<small>🔒 تسجيل دخول</small></button><button class="lbtn" data-act="goAppts"><span class="li">📅</span>مواعيدي<small>'+(nx?'القادم: '+esc(nx.a.title||'موعد')+' · '+fd(nx.a.date):'لا مواعيد قادمة')+'</small></button></div>';};
+const vLaunch=()=>{const nx=upcoming()[0];return '<div class="launch"><div class="lt">أرشيف الجهات الرسمية</div><button class="lbtn big" data-act="goFiles"><span class="li">📁</span>ملفاتي<small>🔒 تسجيل دخول</small></button><button class="lbtn" data-act="goAppts"><span class="li">📅</span>مواعيدي<small>'+(nx?'القادم: '+esc(nx.a.title||'موعد')+' · '+fd(nx.a.date):'لا مواعيد قادمة')+'</small></button><button class="lbtn" data-act="goFavs"><span class="li">⭐</span>عناويني المفضلة<small>'+metaOf('place').length+' عنوان</small></button><button class="lbtn" data-act="goMgmt"><span class="li">📊</span>إدارة<small>المشاوير والزيارات</small></button></div>';};
 
 /* ---------- pages order / merged PDF ---------- */
 const PGT={};
@@ -595,10 +600,10 @@ function vInv(){
   h+='<div class="card" style="padding:0;overflow:hidden"><div class="row" style="margin:0;border:0;border-radius:0;'+(open?'background:var(--acb)':'')+'" data-act="co" data-co="'+esc(co)+'"><b class="grow" dir="ltr" style="text-align:right">'+esc(co)+'</b><button class="x" style="color:var(--ac);margin-inline-end:6px" data-act="renOrg" data-o="'+esc(co)+'" data-kind="invoice" aria-label="إعادة تسمية">✎</button><span class="s">'+g[co].length+' فاتورة '+(open?'▾':'▸')+'</span></div>'+(open?'<div style="padding:8px">'+g[co].map(itemRow).join('')+'</div>':'')+'</div>';}
  return h;}
 async function lookupPlace(q){
- const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=ar,nl,en&q='+encodeURIComponent(q));
+ const r=await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&limit=5&accept-language=ar,nl,en&extratags=1&q='+encodeURIComponent(q));
  if(!r.ok)throw new Error('http '+r.status);const j=await r.json();
  return j.map(x=>{const a=x.address||{};const street=[a.road,a.house_number].filter(Boolean).join(' ');const city=[a.postcode,a.city||a.town||a.village||a.municipality].filter(Boolean).join(' ');
-  return{label:[x.name&&x.name!==a.road?x.name:'',street,city].filter(Boolean).join('، ')||x.display_name,type:x.type,cls:x.category||x.class};});}
+  const ex=x.extratags||{};return{label:[x.name&&x.name!==a.road?x.name:'',street,city].filter(Boolean).join('، ')||x.display_name,type:x.type,cls:x.category||x.class,name:x.name||'',addr:[street,city].filter(Boolean).join('، '),city:a.city||a.town||a.village||a.municipality||'',phone:ex.phone||ex['contact:phone']||'',web:ex.website||ex['contact:website']||'',hours:ex.opening_hours||''};});}
 S.set.places=S.set.places||[];
 const plKey=t=>nzs(t).replace(/\s+/g,' ').trim();
 function findPlace(t){const k=plKey(t);if(!k)return null;return S.set.places.find(p=>p.keys.includes(k))||null;}
@@ -636,7 +641,7 @@ function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m
  const ti=$('#af_t');if(ti)ti.addEventListener('change',()=>{const x=$('#af_x');if(!x.value){const dd=deptFromTitle(ti.value);if(dd)x.value=dd;}});
  m.onclick=async e=>{const g=e.target.closest('[data-g]');
   if(g){const k=g.dataset.g,box=$('#af_r');
-   if(k==='map'){const q=$('#af_p').value.trim();if(!q){toast('اكتب اسم المكان أولاً');return;}if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(mapsLink(q));else window.open(mapsLink(q),'_blank');return;}
+   if(k==='map'){const q=$('#af_p').value.trim();if(!q){toast('اكتب اسم المكان أولاً');return;}openMap(q);return;}
    if(k==='find'){const q=$('#af_p').value.trim();if(!q){toast('اكتب اسم المكان أولاً');return;}typed=q;box.innerHTML='<div class="s">جارٍ البحث…</div>';
     try{found=await lookupPlace(q);box.innerHTML=found.length?found.map((f,i)=>'<div class="gsi" data-g="pick" data-i="'+i+'" dir="auto">'+esc(f.label)+'</div>').join(''):'<div class="s" style="color:#b3261e">لم أجد المكان. جرّب كتابة اسمه بالهولندي أو اللاتيني (مثل Flevoziekenhuis) أو افتحه بالخرائط.</div>';}
     catch(x){box.innerHTML='<div class="s" style="color:#b3261e">تعذّر البحث (يحتاج إنترنت)</div>';}return;}
@@ -730,7 +735,7 @@ async function voiceAppt(){return new Promise(res=>{const m=$('#modal');m.hidden
 const WD=['أحد','إثنين','ثلاثاء','أربعاء','خميس','جمعة','سبت'];
 const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
 function apptsOn(d){const o=[];for(const it of VIS())for(const a of it.appts||[])if(a.date===d)o.push({a,it});return o.sort((x,y)=>(x.a.time||'').localeCompare(y.a.time||''));}
-function apCard(a,it){return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between"><b>'+(a.time||'طوال اليوم')+'</b><span class="chip">'+esc(it.org)+'</span></div><div style="margin-top:6px">'+esc(a.title)+'</div>'+(a.place?'<div class="s">📍 '+esc(a.place)+(a.dept?' — '+esc(a.dept):'')+'</div>':'')+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'</div>';}
+function apCard(a,it){return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between"><b>'+(a.time||'طوال اليوم')+'</b><span class="chip">'+esc(it.org)+'</span></div><div style="margin-top:6px">'+esc(a.title)+'</div>'+(a.place?'<div class="s maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(a.place)+(a.dept?' — '+esc(a.dept):'')+'</div>':'')+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'</div>';}
 function vCal(){
  S.calM=S.calM||new Date(new Date().getFullYear(),new Date().getMonth(),1);S.calDay=S.calDay||today();
  const m=S.calM,y=m.getFullYear(),mo=m.getMonth(),first=new Date(y,mo,1).getDay(),dim=new Date(y,mo+1,0).getDate();
@@ -749,9 +754,74 @@ function vAppts(){
  h+='<div class="s">تُضاف تلقائياً من أي ورقة فيها موعد</div><div class="sp"></div>';
  if(!up.length)h+='<div class="empty">لا مواعيد قادمة</div>';
  h+=up.map(({a,it})=>{const n=daysTo(a.date);
-  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin:6px 0">'+esc(a.title)+(a.place?' · 📍 '+esc(a.place)+(a.dept?' — '+esc(a.dept):''):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
+  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip am">'+dayLbl(n)+'</span></div><div style="margin:6px 0">'+esc(a.title)+(a.place?' · <span class="maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(a.place)+'</span>'+(a.dept?' — '+esc(a.dept):''):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
  if(past.length)h+='<h2>مواعيد منتهية</h2>'+past.slice(0,10).map(({a,it})=>'<div class="row" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'"><div class="grow"><div class="t">'+fd(a.date)+' · '+esc(a.title)+'</div><div class="s" dir="auto">'+esc(it.org)+'</div></div></div>').join('');
  return h;}
+/* ---------- maps / favorites / management ---------- */
+function logVisit(key,label,kind){if(!key)return;const v={id:uid(),t:'visit',key,label:label||key,date:today(),kind:kind||'nav',ts:Date.now()};S.meta.push(v);putMeta(v);}
+function openMap(q,log){if(!q)return;if(log)logVisit(plKey(log.key||q),log.label||q,'nav');
+ if(ANDROID&&ANDROID.openMap){ANDROID.openMap(q);return;}
+ const e=encodeURIComponent(q),m=$('#modal');m.hidden=false;
+ m.innerHTML='<div class="box"><p><b>افتح العنوان بـ</b></p><div dir="auto" class="s" style="margin-bottom:8px">'+esc(q)+'</div><div class="rw" style="flex-direction:column;align-items:stretch;gap:8px"><button class="btn pri" data-m="g">Google Maps</button><button class="btn" data-m="w">Waze</button><button class="btn" data-m="a">Apple Maps</button><button class="btn" data-m="c">نسخ العنوان</button><button class="btn" data-m="x">إلغاء</button></div></div>';
+ m.onclick=ev=>{const b=ev.target.closest('[data-m]');if(!b)return;const k=b.dataset.m;m.hidden=true;
+  const u={g:'https://www.google.com/maps/search/?api=1&query='+e,w:'https://waze.com/ul?q='+e+'&navigate=yes',a:'https://maps.apple.com/?q='+e}[k];
+  if(u)window.open(u,'_blank');else if(k==='c')copyText(q);};}
+const metaOf=t=>S.meta.filter(x=>x.t===t);
+const byOrder=(a,b)=>(a.order||0)-(b.order||0)||(a.created||0)-(b.created||0);
+const fvFolders=p=>metaOf('folder').filter(f=>(f.parent||null)===(p||null)).sort(byOrder);
+const fvPlaces=f=>metaOf('place').filter(x=>(x.folder||null)===(f||null)).sort(byOrder);
+const mget=id=>S.meta.find(x=>x.id===id);
+function fvPath(id){const o=[];let c=id?mget(id):null;while(c){o.unshift(c);c=c.parent?mget(c.parent):null;}return o;}
+function fvDesc(id){const o=[];for(const f of fvFolders(id)){o.push(f.id,...fvDesc(f.id));}return o;}
+const placeQ=p=>[p.address||p.name,p.address?'':p.city].filter(Boolean).join(' ');
+function vFavs(){
+ S.fv=S.fv||{folder:null,mode:'list',edit:false};const f=S.fv,cur=f.folder?mget(f.folder):null;
+ if(f.folder&&!cur)f.folder=null;
+ const path=fvPath(f.folder);
+ let h='<h1>عناويني المفضلة</h1><div class="s" style="margin-bottom:8px"><span data-act="favGo" data-id="" style="cursor:pointer;color:#0f6d63;font-weight:700">الرئيسية</span>'+path.map(p=>' › <span data-act="favGo" data-id="'+p.id+'" style="cursor:pointer;color:#0f6d63;font-weight:700">'+esc(p.name)+'</span>').join('')+'</div>';
+ h+='<div class="rowbtn" style="margin:0 0 10px"><button class="btn sm pri" data-act="favAddFolder">+ مجلد</button><button class="btn sm pri" data-act="favAddPlace">+ عنوان</button><button class="btn sm '+(f.mode==='list'?'pri':'')+'" data-act="favMode" data-v="list">قائمة</button><button class="btn sm '+(f.mode==='grid'?'pri':'')+'" data-act="favMode" data-v="grid">صور</button><button class="btn sm '+(f.edit?'pri':'')+'" data-act="favEdit">ترتيب وتعديل</button></div>';
+ const fs=fvFolders(f.folder),ps=fvPlaces(f.folder);
+ if(!fs.length&&!ps.length)h+='<div class="empty"><p><b>لا شيء هنا بعد</b></p><p>أنشئ مجلدات مثل: مطاعم، ملاهي، رحلات › ألمانيا، ثم أضف عناوينك.</p></div>';
+ h+=fs.map((x,i)=>'<div class="row" data-act="favGo" data-id="'+x.id+'"><div class="ico">📁</div><div class="grow"><div class="t" dir="auto">'+esc(x.name)+'</div><div class="s">'+fvPlaces(x.id).length+' عنوان · '+fvFolders(x.id).length+' مجلد</div></div>'
+  +(f.edit?'<div class="col" style="flex-direction:row;gap:4px"><button class="btn sm" data-act="favUp" data-id="'+x.id+'"'+(i===0?' disabled':'')+'>▲</button><button class="btn sm" data-act="favDn" data-id="'+x.id+'"'+(i===fs.length-1?' disabled':'')+'>▼</button><button class="btn sm" data-act="favRen" data-id="'+x.id+'">✎</button><button class="btn sm" data-act="favMv" data-id="'+x.id+'">⇄</button><button class="btn sm warn" data-act="favDel" data-id="'+x.id+'">✕</button></div>':'')+'</div>').join('');
+ if(f.mode==='grid'){h+='<div class="fgrid">'+ps.map((p,i)=>'<div class="fcard"><div class="fimg" data-act="favOpen" data-id="'+p.id+'" data-img="'+p.id+'">'+(p.photo?'':'<span>📍</span>')+'</div><div class="fb"><div class="t" data-act="favOpen" data-id="'+p.id+'" dir="auto">'+esc(p.name)+'</div>'+(p.city?'<div class="s" dir="auto">'+esc(p.city)+'</div>':'')+(p.address?'<div class="s maplink" data-act="goMap" data-id="'+p.id+'" dir="auto">📍 '+esc(p.address)+'</div>':'')
+   +(f.edit?'<div style="display:flex;gap:4px;margin-top:6px"><button class="btn sm" data-act="favUp" data-id="'+p.id+'"'+(i===0?' disabled':'')+'>▲</button><button class="btn sm" data-act="favDn" data-id="'+p.id+'"'+(i===ps.length-1?' disabled':'')+'>▼</button><button class="btn sm warn" data-act="favDel" data-id="'+p.id+'">✕</button></div>':'')+'</div></div>').join('')+'</div>';}
+ else h+=ps.map((p,i)=>'<div class="row" data-act="favOpen" data-id="'+p.id+'"><div class="ico" style="overflow:hidden" data-img="'+p.id+'">'+(p.photo?'':'📍')+'</div><div class="grow"><div class="t" dir="auto">'+esc(p.name)+(p.city?' · '+esc(p.city):'')+'</div>'+(p.address?'<div class="s maplink" data-act="goMap" data-id="'+p.id+'" dir="auto">📍 '+esc(p.address)+'</div>':'')+'</div>'
+  +(f.edit?'<div class="col" style="flex-direction:row;gap:4px"><button class="btn sm" data-act="favUp" data-id="'+p.id+'"'+(i===0?' disabled':'')+'>▲</button><button class="btn sm" data-act="favDn" data-id="'+p.id+'"'+(i===ps.length-1?' disabled':'')+'>▼</button><button class="btn sm warn" data-act="favDel" data-id="'+p.id+'">✕</button></div>':'<button class="btn sm" data-act="goMap" data-id="'+p.id+'">🗺</button>')+'</div>').join('');
+ return h;}
+function vFav(){const p=mget(S.favId);if(!p)return '<div class="empty">غير موجود</div>';
+ const fb=(k,l,ph,ta)=>'<label class="l">'+l+'</label>'+(ta?'<textarea class="in" rows="4" dir="auto" data-fb="'+k+'" placeholder="'+ph+'">'+esc(p[k]||'')+'</textarea>':'<input class="in" dir="auto" data-fb="'+k+'" value="'+esc(p[k]||'')+'" placeholder="'+ph+'">');
+ return '<div class="fphoto" id="fph0" data-img="'+p.id+'" data-act="favPhoto" data-id="'+p.id+'">'+(p.photo?'':'<span>📷 اضغط لإضافة صورة</span>')+'</div>'
+ +'<div class="rowbtn" style="margin:6px 0"><button class="btn sm" data-act="favPhoto" data-id="'+p.id+'">'+(p.photo?'تغيير الصورة':'إضافة صورة')+'</button>'+(p.photo?'<button class="btn sm warn" data-act="favPhotoDel" data-id="'+p.id+'">حذف الصورة</button>':'')+'</div>'
+ +fb('name','الاسم','اسم المكان')+fb('city','المدينة','المدينة')+fb('address','العنوان','الشارع والرقم والرمز البريدي')
+ +'<div class="rowbtn" style="margin:0 0 6px"><button class="btn pri" data-act="goMap" data-id="'+p.id+'">🗺 افتح بالخرائط</button><button class="btn" data-act="favFetch" data-id="'+p.id+'">🌐 اجلب / صحّح من الإنترنت</button></div>'
+ +fb('phone','رقم الهاتف','+31 …')+(p.phone?'<div class="rowbtn" style="margin:0 0 6px"><button class="btn sm" data-act="favCall" data-id="'+p.id+'">📞 اتصال</button></div>':'')
+ +fb('web','الموقع الإلكتروني','https://…')+fb('hours','أوقات الدوام','')+fb('notes','ملاحظات وتفاصيل','اكتب أي تفاصيل تريدها',true)
+ +'<div class="rowbtn"><button class="btn" data-act="favVisit" data-id="'+p.id+'">✔ سجّل زيارة اليوم</button><button class="btn" data-act="favMvPlace" data-id="'+p.id+'">نقل لمجلد آخر</button><button class="btn warn" data-act="favDel" data-id="'+p.id+'">حذف</button></div>';}
+function mgmtData(){
+ const ev=[];for(const v of metaOf('visit'))ev.push({key:v.key,label:v.label,date:v.date,kind:v.kind,id:v.id});
+ const t0=today();for(const it of S.items)for(const a of it.appts||[])if(a.place&&a.date<=t0)ev.push({key:plKey(a.place),label:a.place.split('،')[0]||a.place,date:a.date,kind:'appt',full:a.place});
+ const g={};for(const e of ev){const x=g[e.key]=g[e.key]||{key:e.key,label:e.label,full:e.full||e.label,n:0,last:'',ev:[]};x.n++;x.ev.push(e);if(e.date>x.last)x.last=e.date;if(e.full)x.full=e.full;}
+ return Object.values(g);}
+function vMgmt(){S.mg=S.mg||{sort:'n',open:null};const all=mgmtData();
+ const mo=today().slice(0,7),tot=all.reduce((s,x)=>s+x.n,0),thisM=all.reduce((s,x)=>s+x.ev.filter(e=>e.date.startsWith(mo)).length,0);
+ const list=all.slice().sort(S.mg.sort==='n'?(a,b)=>b.n-a.n||b.last.localeCompare(a.last):(a,b)=>b.last.localeCompare(a.last));
+ let h='<h1>إدارة</h1><div class="grid2"><div class="card"><div class="s">إجمالي المشاوير والزيارات</div><b style="font-size:26px">'+tot+'</b></div><div class="card"><div class="s">هذا الشهر</div><b style="font-size:26px">'+thisM+'</b></div></div>'
+ +'<div class="grid2"><div class="card"><div class="s">عدد الأماكن</div><b style="font-size:22px">'+all.length+'</b></div><div class="card"><div class="s">الأكثر زيارة</div><b dir="auto">'+(list[0]?esc(list[0].label)+' ('+list[0].n+')':'—')+'</b></div></div>'
+ +'<div class="rowbtn" style="margin:6px 0"><button class="btn sm '+(S.mg.sort==='n'?'pri':'')+'" data-act="mgSort" data-v="n">الأكثر زيارة</button><button class="btn sm '+(S.mg.sort==='d'?'pri':'')+'" data-act="mgSort" data-v="d">الأحدث</button></div>'
+ +'<div class="s" style="margin-bottom:8px">يُحسب كل فتح لعنوان بالخرائط من التطبيق مشواراً، وكل زيارة تسجّلها يدوياً، وكل موعد منتهٍ له مكان.</div>';
+ if(!list.length)h+='<div class="empty">لا توجد مشاوير بعد</div>';
+ h+=list.map(x=>'<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;cursor:pointer" data-act="mgOpen" data-k="'+esc(x.key)+'"><div class="grow"><b dir="auto">'+esc(x.label)+'</b><div class="s">آخر مرة: '+fd(x.last)+'</div></div><span class="chip ac">'+x.n+' مرة</span></div>'
+  +(S.mg.open===x.key?'<div style="margin-top:8px">'+x.ev.sort((a,b)=>b.date.localeCompare(a.date)).map(e=>'<div class="s" style="display:flex;justify-content:space-between;padding:3px 0"><span>'+fd(e.date)+' · '+(e.kind==='appt'?'موعد':e.kind==='visit'?'زيارة':'مشوار')+'</span>'+(e.id?'<button class="x" data-act="mgDelEv" data-id="'+e.id+'">✕</button>':'')+'</div>').join('')+'<div class="rowbtn"><button class="btn sm pri" data-act="goMapQ" data-q="'+esc(x.full)+'" data-k="'+esc(x.key)+'">🗺 افتح بالخرائط</button><button class="btn sm" data-act="mgAddVisit" data-k="'+esc(x.key)+'" data-l="'+esc(x.label)+'">+ زيارة اليوم</button></div></div>':'')+'</div>').join('');
+ return h;}
+async function fillFavImgs(){for(const el of document.querySelectorAll('[data-img]')){const p=mget(el.dataset.img);if(!p||!p.photo)continue;const b=await getBlob('fav:'+p.id);if(b){el.style.backgroundImage='url('+URL.createObjectURL(b)+')';el.classList.add('hasimg');el.innerHTML='';}}}
+function mkFolder(){}
+async function favSavePhoto(id,file){const p=mget(id);if(!p)return;try{const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const k=Math.min(1,1000/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);const b=await cvBlob(c,.82);await putBlob('fav:'+id,b);p.photo=true;await putMeta(p);render();}catch(e){toast('تعذّر حفظ الصورة');}}
+async function favMove(id,dir){const o=mget(id);const sib=(o.t==='folder'?fvFolders(o.parent):fvPlaces(o.folder));const i=sib.findIndex(x=>x.id===id),j=i+dir;if(j<0||j>=sib.length)return;
+ sib.forEach((x,k)=>x.order=k+1);const a=sib[i],b=sib[j];[a.order,b.order]=[b.order,a.order];await putMeta(a);await putMeta(b);for(const x of sib)if(x!==a&&x!==b)await putMeta(x);render();}
+function pickFolder(msg,opts,cur){return new Promise(res=>{const m=$('#modal');m.hidden=false;
+ m.innerHTML='<div class="box"><p>'+esc(msg)+'</p><select class="in" id="pf" size="'+Math.min(8,opts.length)+'" style="height:auto">'+opts.map(o=>'<option value="'+esc(o.id)+'"'+(o.id===(cur||'')?' selected':'')+'>'+esc(o.n)+'</option>').join('')+'</select><div class="rw"><button class="btn pri" data-m="ok">موافق</button><button class="btn" data-m="x">إلغاء</button></div></div>';
+ m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v=$('#pf').value;m.hidden=true;res(b.dataset.m==='ok'?v:null);};});}
 function vSettings(){
  const nOk=ANDROID?ANDROID.canNotify():('Notification' in window&&Notification.permission==='granted');
  return '<h1>الإعدادات</h1><div class="s" dir="ltr" style="text-align:right">v'+VERSION+'</div>'
@@ -801,6 +871,7 @@ function side(){
  +'<button class="btn pri" style="width:100%;margin-bottom:8px" data-act="scan">+ مسح ورقة</button><button class="btn" style="width:100%" data-act="pick">إضافة ملف</button>'
  +'<div class="sp"></div><div class="side-i '+(S.view==='home'?'on':'')+'" data-act="nav" data-v="home"><span>الرئيسية</span></div>'
  +'<div class="side-i '+(S.view==='list'&&!S.f.year&&!S.f.org&&!S.f.kind?'on':'')+'" data-act="all"><span>كل الملفات</span><span class="mu">'+VIS().length+'</span></div>'
+ +'<div class="side-i" data-act="goFavs"><span>⭐ عناويني المفضلة</span></div><div class="side-i" data-act="goMgmt"><span>📊 إدارة</span></div>'
  +'<div class="side-i '+(S.view==='appts'?'on':'')+'" style="color:var(--am)" data-act="nav" data-v="appts"><span>المواعيد القادمة</span><span>'+upcoming().length+'</span></div>'
  +'<div class="side-i '+(S.view==='inv'?'on':'')+'" data-act="nav" data-v="inv"><span>الفواتير</span><span class="mu">'+VIS().filter(i=>i.kind==='invoice').length+'</span></div>'
  +'<div class="side-i '+(S.view==='set'?'on':'')+'" data-act="nav" data-v="set"><span>الإعدادات</span></div>'
@@ -812,8 +883,9 @@ function navBar(){const b=(v,l)=>'<button class="'+(S.view===v?'on':'')+'" data-
 function mainHtml(){switch(S.view){case 'list':return vList();case 'inv':return vInv();case 'appts':return vAppts();case 'set':return vSettings();case 'review':return vReview();default:return vHome();}}
 function render(){
  const app=$('#app');const it=S.items.find(i=>i.id===S.sel);
- if(!wide()&&!S.filesOK&&!['launch','appts','review'].includes(S.view)){S.view='launch';S.sel=null;}
+ if(!wide()&&!S.filesOK&&!['launch','appts','review','favs','fav','mgmt'].includes(S.view)){S.view='launch';S.sel=null;}
  if(S.view==='launch'){app.innerHTML='<div class="page">'+vLaunch()+'</div>';return;}
+ if(['favs','fav','mgmt'].includes(S.view)){app.innerHTML='<div class="page"><button class="btn sm" data-act="vBack">‹ رجوع</button><div class="sp"></div>'+(S.view==='favs'?vFavs():S.view==='fav'?vFav():vMgmt())+'</div>';fillFavImgs();return;}
  if(S.view==='review'){app.innerHTML='<div class="page">'+vReview()+'</div>';window.scrollTo(0,0);return;}
  if(wide()){app.innerHTML='<div class="shell"><aside>'+side()+'</aside><main>'+mainHtml()+'</main><section class="detail">'+vDetail(it)+'</section></div>';}
  else if(it){app.innerHTML='<div class="page"><button class="btn sm" data-act="back">‹ رجوع</button><div class="sp"></div>'+vDetail(it)+'</div>';}
@@ -838,7 +910,7 @@ function askName(msg,val,scopes){return new Promise(res=>{const m=$('#modal');m.
  setTimeout(()=>{const i=$('#mi');if(i)i.focus();},60);});}
 const AFTER={set(){saveSet();scheduleAll();},path(){const R=S.review;const p=R.kind==='invoice'?'فواتير ‹ '+R.org:(+R.date.slice(0,4)||'')+' ‹ '+R.org;$('#path').textContent='سيُحفظ في: الأرشيف ‹ '+p;}};
 const acts={
- async nav(d){if(!wide()&&!S.filesOK&&d.v!=='appts'){if(!await gate('files'))return;S.filesOK=true;}S.view=d.v;S.sel=null;if(d.v==='home'){S.f={year:null,org:null,kind:null,q:''};}render();},
+ async nav(d){if(!wide()&&!S.filesOK&&!['appts','favs','mgmt'].includes(d.v)){if(!await gate('files'))return;S.filesOK=true;}S.view=d.v;S.sel=null;if(d.v==='home'){S.f={year:null,org:null,kind:null,q:''};}render();},
  back(){S.sel=null;render();},
  all(){S.f={year:null,org:null,kind:null,q:''};S.view='list';S.sel=null;render();},
  year(d){S.f.year=+d.y;render();},
@@ -867,6 +939,44 @@ const acts={
   Object.assign(a,{date:r.date,time:r.time,title:r.title,place:r.place,dept:r.dept,note:r.note});
   if(!it.nb){it.title=r.title;it.date=r.date;it.year=+r.date.slice(0,4);it.text=r.title+' '+r.place+' '+r.note;}
   sortItems();await putItem(it);scheduleItem(it);S.calDay=r.date;render();toast('تم حفظ التعديل');},
+ vBack(){if(S.view==='fav'){S.view='favs';render();return;}if(S.view==='favs'&&S.fv&&S.fv.folder){const c=mget(S.fv.folder);S.fv.folder=c&&c.parent||null;render();return;}S.view=wide()?'home':'launch';render();},
+ goFavs(){S.view='favs';S.sel=null;render();},
+ goMgmt(){S.view='mgmt';S.sel=null;render();},
+ favGo(d){S.fv=S.fv||{folder:null,mode:'list',edit:false};S.fv.folder=d.id||null;render();},
+ favMode(d){S.fv.mode=d.v;render();},
+ favEdit(){S.fv.edit=!S.fv.edit;render();},
+ async favAddFolder(){const r=await askName('اسم المجلد الجديد','',['إضافة']);if(!r)return;const sib=fvFolders(S.fv.folder);const o={id:uid(),t:'folder',parent:S.fv.folder||null,name:r.v,order:sib.length?Math.max(...sib.map(x=>x.order||0))+1:1,created:Date.now()};S.meta.push(o);await putMeta(o);render();},
+ async favAddPlace(){const r=await askName('اسم المكان','',['إضافة']);if(!r)return;const sib=fvPlaces(S.fv.folder);const o={id:uid(),t:'place',folder:S.fv.folder||null,name:r.v,city:'',address:'',phone:'',web:'',hours:'',notes:'',photo:false,order:sib.length?Math.max(...sib.map(x=>x.order||0))+1:1,created:Date.now()};S.meta.push(o);await putMeta(o);S.favId=o.id;S.view='fav';render();},
+ favOpen(d){S.favId=d.id;S.view='fav';render();},
+ async favRen(d){const f=mget(d.id);const r=await askName('اسم المجلد',f.name,['حفظ']);if(!r)return;f.name=r.v;await putMeta(f);render();},
+ async favUp(d){await favMove(d.id,-1);}, async favDn(d){await favMove(d.id,1);},
+ async favMv(d){const f=mget(d.id);const bad=new Set([f.id,...fvDesc(f.id)]);const opts=[{id:'',n:'الرئيسية'}].concat(metaOf('folder').filter(x=>!bad.has(x.id)).map(x=>({id:x.id,n:fvPath(x.id).map(p=>p.name).join(' › ')})));
+  const pick=await pickFolder('انقل المجلد «'+f.name+'» إلى',opts);if(pick===null)return;f.parent=pick||null;await putMeta(f);render();},
+ async favMvPlace(d){const p=mget(d.id);const opts=[{id:'',n:'الرئيسية'}].concat(metaOf('folder').map(x=>({id:x.id,n:fvPath(x.id).map(q=>q.name).join(' › ')})));
+  const pick=await pickFolder('انقل «'+p.name+'» إلى',opts,p.folder||'');if(pick===null)return;p.folder=pick||null;await putMeta(p);toast('تم النقل');render();},
+ async favDel(d){const o=mget(d.id);if(!o)return;let msg;
+  if(o.t==='folder'){const ids=[o.id,...fvDesc(o.id)];const np=S.meta.filter(x=>x.t==='place'&&ids.includes(x.folder)).length;msg='حذف المجلد «'+o.name+'» مع كل ما فيه ('+np+' عنوان)؟';}else msg='حذف «'+o.name+'»؟';
+  if(!await ask(msg))return;
+  if(o.t==='folder'){const ids=new Set([o.id,...fvDesc(o.id)]);for(const x of S.meta.slice()){if((x.t==='folder'&&ids.has(x.id))||(x.t==='place'&&ids.has(x.folder))){if(x.photo)await delBlob('fav:'+x.id);await delMeta(x.id);S.meta=S.meta.filter(y=>y!==x);}}}
+  else{if(o.photo)await delBlob('fav:'+o.id);await delMeta(o.id);S.meta=S.meta.filter(y=>y!==o);if(S.view==='fav')S.view='favs';}
+  render();},
+ favPhoto(d){S.favPhotoFor=d.id;$('#fph').click();},
+ async favPhotoDel(d){const p=mget(d.id);await delBlob('fav:'+p.id);p.photo=false;await putMeta(p);render();},
+ favCall(d){const p=mget(d.id);const u='tel:'+p.phone.replace(/[^\d+]/g,'');if(ANDROID&&ANDROID.openUrl)ANDROID.openUrl(u);else window.open(u);},
+ goMap(d){const p=mget(d.id);if(!p)return;openMap(placeQ(p),{key:p.address||p.name,label:p.name||p.address});},
+ goMapQ(d){openMap(d.q,{key:d.k||d.q,label:(d.q||'').split('،')[0]});},
+ async favVisit(d){const p=mget(d.id);logVisit(plKey(p.address||p.name),p.name||p.address,'visit');toast('تم تسجيل الزيارة');},
+ async favFetch(d){const p=mget(d.id);const q=[p.name,p.city].filter(Boolean).join(' ')||p.address;if(!q){toast('اكتب الاسم أولاً');return;}
+  toast('جاري البحث في الإنترنت…');let res=[];try{res=await lookupPlace(q);if(!res.length&&p.address)res=await lookupPlace(p.address);}catch(e){toast('تعذّر البحث (يحتاج إنترنت)');return;}
+  if(!res.length){toast('لم أجد نتائج، جرّب الاسم بالهولندي مع المدينة');return;}
+  const opts=res.map((r,i)=>({id:String(i),n:r.label+(r.phone?' · '+r.phone:'')}));
+  const pick=await pickFolder('اختر النتيجة الصحيحة لتحديث التفاصيل',opts,'0');if(pick===null)return;const r=res[+pick];
+  if(r.addr)p.address=r.addr;if(r.city)p.city=r.city;if(r.phone)p.phone=r.phone;if(r.web)p.web=r.web;if(r.hours)p.hours=r.hours;if(!p.name&&r.name)p.name=r.name;
+  await putMeta(p);render();toast('تم تحديث التفاصيل من الإنترنت');},
+ mgSort(d){S.mg.sort=d.v;render();},
+ mgOpen(d){S.mg.open=S.mg.open===d.k?null:d.k;render();},
+ async mgDelEv(d){await delMeta(d.id);S.meta=S.meta.filter(x=>x.id!==d.id);render();},
+ mgAddVisit(d){logVisit(d.k,d.l,'visit');render();toast('تم تسجيل زيارة');},
  async goFiles(){if(!await gate('files'))return;S.filesOK=true;S.f={year:null,org:null,kind:null,q:''};S.view='home';S.sel=null;render();},
  goAppts(){S.view='appts';S.sel=null;render();},
  async open(d){if(!wide()&&!S.filesOK){if(!await gate('files'))return;S.filesOK=true;}const it=S.items.find(i=>i.id===d.id);if(lockedNow(it)){const pw=await askPass('هذا الملف مقفل بكلمة سر');if(!pw)return;if(!await chkLock(it.lock,pw)){toast('كلمة السر غير صحيحة');return;}S.unl.add(it.id);}S.sel=d.id;render();},
@@ -959,9 +1069,12 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.bind&&t.dataset.after&&AFTER[t.dataset.after])AFTER[t.dataset.after](t);
  if(t.dataset.ibind)itemEdit(t.dataset.id,t.dataset.ibind,t.value);
+ if(t.dataset.fb){const p=mget(S.favId);if(p){p[t.dataset.fb]=t.value;putMeta(p);if(t.dataset.fb==='phone')render();}}
+ if(t.id==='fph'&&t.files[0]){favSavePhoto(S.favPhotoFor,t.files[0]);t.value='';}
  if(t.id==='fi'){processFiles(t.files,'file');t.value='';}});
 window.addEventListener('resize',()=>{if(!S.review)render();});
-window.__back=()=>{if(!$('#modal').hidden){$('#modal').hidden=true;return true;}if(!$('#scan').hidden){closeScan();return true;}
+window.__back=()=>{if(!$('#modal').hidden){$('#modal').hidden=true;return true;}
+ if(['fav','favs','mgmt'].includes(S.view)){acts.vBack();return true;}if(!$('#scan').hidden){closeScan();return true;}
  if(S.review){S.review=null;S.view='home';render();return true;}if(S.sel&&!wide()){S.sel=null;render();return true;}if(!wide()&&(S.view==='home'||(S.view==='appts'&&!S.filesOK))){S.filesOK=false;S.view='launch';render();return true;}if(S.view==='launch')return false;if(S.view!=='home'){S.view='home';render();return true;}return false;};
 
 /* ---------- start ---------- */
