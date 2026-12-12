@@ -357,7 +357,7 @@ const updBtn=()=>S.newVer?'<button class="btn" data-act="doUpdate" style="width:
 const vLaunch=()=>{const up0=upcoming().filter(x=>catOf(x.a)==='appt');const up=up0.length?up0.filter(x=>x.a.date===up0[0].a.date):[];const sm=(a,ic,t,sub,cls)=>'<button class="sbtn '+(cls||'')+'" data-act="'+a+'"><span class="si">'+ic+'</span><b>'+t+'</b><small>'+sub+'</small></button>';
  return '<div class="launch2">'+updBtn()+'<div class="srow"><div class="sbtn logo" data-act="logoTap"><img src="'+LOGO+'" alt=""><small style="color:#fff;opacity:.85;font-size:10px;margin-top:2px">v'+VERSION+'</small></div>'
  +sm('goFiles','📁','ملفاتي','🔒')+sm('goAppts','📅','مواعيدي',up0.length+'')
- +sm('goFavs','🗺️','المفضلة',metaOf('place').length+'')+sm('goMgmt','📊','إدارة','📍')+sm('goSet','⚙️','الإعدادات','🔒')
+ +sm('goFavs','<svg width="40" height="40" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5C7.6 1.5 4.2 4.9 4.2 9.2c0 5.6 7.8 13.3 7.8 13.3s7.8-7.7 7.8-13.3c0-4.3-3.4-7.7-7.8-7.7z" fill="#EA4335"/><circle cx="12" cy="9.2" r="3.2" fill="#fff"/></svg>','المفضلة',metaOf('place').length+'')+sm('goMgmt','📊','إدارة','📍')+sm('goSet','⚙️','الإعدادات','🔒')
  +'</div>'
  +'<div class="srow2">'+sm('goNotes','📝','مذكرة',(S.set.notes||[]).length+'')+sm('goTasks','✅','مهمات',(S.set.tasks||[]).filter(t=>!t.done).length+'')+'</div>'
  +'<h2 style="margin:18px 0 8px">'+(up.length?'أقرب موعد · '+fs(up[0].a.date):'المواعيد القادمة')+'</h2>'
@@ -1171,7 +1171,7 @@ function side(){
  +'<button class="btn pri" style="width:100%;margin-bottom:8px" data-act="scan">+ مسح ورقة</button><button class="btn" style="width:100%" data-act="pick">إضافة ملف</button>'
  +'<div class="sp"></div><div class="side-i '+(S.view==='home'?'on':'')+'" data-act="nav" data-v="home"><span>الرئيسية</span></div>'
  +'<div class="side-i '+(S.view==='list'&&!S.f.year&&!S.f.org&&!S.f.kind?'on':'')+'" data-act="all"><span>كل الملفات</span><span class="mu">'+VIS().length+'</span></div>'
- +'<div class="side-i" data-act="goFavs"><span>🗺️ عناويني المفضلة</span></div><div class="side-i" data-act="goMgmt"><span>📊 إدارة</span></div>'
+ +'<div class="side-i" data-act="goFavs"><span>📍 عناويني المفضلة</span></div><div class="side-i" data-act="goMgmt"><span>📊 إدارة</span></div>'
  +'<div class="side-i '+(S.view==='appts'?'on':'')+'" style="color:var(--am)" data-act="nav" data-v="appts"><span>المواعيد القادمة</span><span>'+upcoming().length+'</span></div>'
  +'<div class="side-i '+(S.view==='inv'?'on':'')+'" data-act="nav" data-v="inv"><span>الفواتير</span><span class="mu">'+VIS().filter(i=>i.kind==='invoice').length+'</span></div>'
  +'<div class="side-i '+(S.view==='set'?'on':'')+'" data-act="nav" data-v="set"><span>الإعدادات</span></div>'
