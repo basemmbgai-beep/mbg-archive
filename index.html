@@ -989,8 +989,20 @@ async function favSavePhoto(id,file){const p=mget(id);if(!p)return;try{const bmp
 async function favMove(id,dir){const o=mget(id);const sib=(o.t==='folder'?fvFolders(o.parent):fvPlaces(o.folder));const i=sib.findIndex(x=>x.id===id),j=i+dir;if(j<0||j>=sib.length)return;
  sib.forEach((x,k)=>x.order=k+1);const a=sib[i],b=sib[j];[a.order,b.order]=[b.order,a.order];await putMeta(a);await putMeta(b);for(const x of sib)if(x!==a&&x!==b)await putMeta(x);render();}
 function pickFolder(msg,opts,cur){return new Promise(res=>{const m=$('#modal');m.hidden=false;
- m.innerHTML='<div class="box"><p>'+esc(msg)+'</p><select class="in" id="pf" size="'+Math.min(8,opts.length)+'" style="height:auto">'+opts.map(o=>'<option value="'+esc(o.id)+'"'+(o.id===(cur||'')?' selected':'')+'>'+esc(o.n)+'</option>').join('')+'</select><div class="rw"><button class="btn pri" data-m="ok">موافق</button><button class="btn" data-m="x">إلغاء</button></div></div>';
- m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v=$('#pf').value;m.hidden=true;res(b.dataset.m==='ok'?v:null);};});}
+ let val=opts.some(o=>o.id===(cur||''))?(cur||''):(opts[0]?opts[0].id:'');const NS=['صفوف','بطاقات','دوائر','شرائح'];
+ const ic=o=>o.id===''||o.id==='home'?'🏠':'📁';
+ function list(st){const on=o=>o.id===val;
+  if(st===2)return '<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">'+opts.map(o=>'<div data-v="'+esc(o.id)+'" style="border:'+(on(o)?'2px solid #0f6d63;background:#e1f5ee;color:#085041;font-weight:600':'1px solid #ddd')+';border-radius:12px;padding:12px 6px;text-align:center;font-size:15px;cursor:pointer"><div style="font-size:24px">'+ic(o)+'</div>'+esc(o.n)+'</div>').join('')+'</div>';
+  if(st===4)return '<div style="display:flex;flex-wrap:wrap;gap:8px">'+opts.map(o=>'<span data-v="'+esc(o.id)+'" style="padding:9px 16px;border-radius:20px;cursor:pointer;font-size:15px;'+(on(o)?'background:#0f6d63;color:#fff':'border:1px solid #bbb')+'">'+esc(o.n)+'</span>').join('')+'</div>';
+  if(st===3)return opts.map(o=>'<div data-v="'+esc(o.id)+'" style="display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid #eee;cursor:pointer;font-size:15px'+(on(o)?';font-weight:600':'')+'"><span style="flex:none;width:18px;height:18px;border-radius:50%;box-sizing:border-box;border:'+(on(o)?'5px solid #0f6d63':'2px solid #aaa')+'"></span>'+esc(o.n)+'</div>').join('');
+  return opts.map(o=>'<div data-v="'+esc(o.id)+'" style="display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:10px;cursor:pointer;font-size:15px;'+(on(o)?'background:#e1f5ee;color:#085041;font-weight:600':'')+'"><span style="font-size:20px">'+ic(o)+'</span><span style="flex:1">'+esc(o.n)+'</span>'+(on(o)?'<span>✔</span>':'')+'</div>').join('');}
+ function draw(){const st=S.set.pickStyle||1;
+  m.innerHTML='<div class="box" style="max-height:88vh;overflow:auto;text-align:right"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><p style="margin:0;flex:1">'+esc(msg)+'</p><button class="btn sm" data-m="sty" style="flex:none">🎨 '+NS[st-1]+'</button></div><div style="margin-top:10px">'+list(st)+'</div><div class="rw"><button class="btn pri" data-m="ok">موافق</button><button class="btn" data-m="x">إلغاء</button></div></div>';}
+ draw();
+ m.onclick=e=>{const v=e.target.closest('[data-v]');if(v){val=v.dataset.v;draw();return;}
+  const b=e.target.closest('[data-m]');if(!b)return;
+  if(b.dataset.m==='sty'){S.set.pickStyle=((S.set.pickStyle||1)%4)+1;saveSet();draw();return;}
+  m.hidden=true;res(b.dataset.m==='ok'?val:null);};});}
 
 /* ---------- GitHub online copy ---------- */
 const GH=()=>S.set.gh||{};
