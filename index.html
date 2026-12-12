@@ -293,14 +293,14 @@ function trBlock(it){
 function busy(t,p){const b=$('#busy');b.hidden=false;$('#bt').textContent=t;$('#bp').style.width=Math.round((p||0)*100)+'%';}
 const unbusy=()=>{$('#busy').hidden=true;};
 function toast(m){const t=$('#toast');t.innerHTML='<div>'+esc(m)+'</div>';clearTimeout(toast.t);toast.t=setTimeout(()=>t.innerHTML='',4200);}
-async function processFiles(files,source){
+async function processFiles(files,source,ocrCs){
  files=[...files];if(!files.length)return;
  let text='';const blobs=[],mimes=[],imgs=[];let warn='';
  try{
   busy('جارٍ التحضير…',0);
   for(const f of files){
    if(f.type==='application/pdf'||/\.pdf$/i.test(f.name)){blobs.push(f);mimes.push('application/pdf');
-    try{text+='\n'+await pdfText(await f.arrayBuffer(),f.name);}catch(e){warn='تعذّرت قراءة نص الـPDF (يحتاج إنترنت أول مرة).';}}
+    try{if(ocrCs)text+='\n'+await ocrCanvases(ocrCs,'قراءة الورقة…');else text+='\n'+await pdfText(await f.arrayBuffer(),f.name);}catch(e){warn='تعذّرت قراءة النص (يحتاج إنترنت أول مرة).';}}
    else if((f.type||'').startsWith('image/')){blobs.push(f);mimes.push(f.type);imgs.push(f);}}
   if(imgs.length){try{const cs=[];for(const f of imgs)cs.push(await prep(f));text+='\n'+await ocrCanvases(cs,'قراءة الورقة…');}
    catch(e){warn='تعذّرت قراءة النص (OCR) — يحتاج إنترنت أول مرة. سيُحفظ الملف بدون نص.';}}
@@ -309,6 +309,84 @@ async function processFiles(files,source){
  const a=analyze(text,files[0].name);
  S.review={id:uid(),blobs,mimes,text:text.trim(),title:a.name,subject:a.title,org:a.org,date:a.date,kind:a.kind,source:a.source||source,mailLink:'',appts:a.appts};
  S.view='review';S.sel=null;render();if(warn)toast(warn);}
+
+/* ---------- document scanner: edge detect, flatten, enhance, PDF ---------- */
+function detectQuad(src){
+ const k=Math.min(1,420/Math.max(src.width,src.height)),w=Math.round(src.width*k),h=Math.round(src.height*k);
+ const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');x.filter='blur(2px) grayscale(1)';x.drawImage(src,0,0,w,h);
+ const d=x.getImageData(0,0,w,h).data,g=new Uint8Array(w*h),hist=new Array(256).fill(0);
+ for(let i=0;i<w*h;i++){g[i]=d[i*4];hist[g[i]]++;}
+ let sum=0;for(let i=0;i<256;i++)sum+=i*hist[i];let sb=0,wb=0,mx=0,th=128;const N=w*h;
+ for(let t=0;t<256;t++){wb+=hist[t];if(!wb)continue;const wf=N-wb;if(!wf)break;sb+=t*hist[t];const mb=sb/wb,mf=(sum-sb)/wf,v=wb*wf*(mb-mf)*(mb-mf);if(v>mx){mx=v;th=t;}}
+ const lab=new Int32Array(w*h),q=new Int32Array(w*h);let best=0,bestId=0,id=0;
+ for(let s0=0;s0<w*h;s0++){if(g[s0]<=th||lab[s0])continue;id++;let qh=0,qt=0;q[qt++]=s0;lab[s0]=id;let n=0;
+  while(qh<qt){const p=q[qh++];n++;const px=p%w,py=(p/w)|0;
+   if(px>0&&!lab[p-1]&&g[p-1]>th){lab[p-1]=id;q[qt++]=p-1;}if(px<w-1&&!lab[p+1]&&g[p+1]>th){lab[p+1]=id;q[qt++]=p+1;}
+   if(py>0&&!lab[p-w]&&g[p-w]>th){lab[p-w]=id;q[qt++]=p-w;}if(py<h-1&&!lab[p+w]&&g[p+w]>th){lab[p+w]=id;q[qt++]=p+w;}}
+  if(n>best){best=n;bestId=id;}}
+ const full=[[0,0],[src.width,0],[src.width,src.height],[0,src.height]];
+ if(best<N*.12)return{quad:full,found:false};
+ let tl=[0,1e9],br=[0,-1e9],tr=[0,-1e9],bl=[0,1e9];
+ for(let p=0;p<N;p++){if(lab[p]!==bestId)continue;const px=p%w,py=(p/w)|0,a=px+py,b=px-py;
+  if(a<tl[1]){tl=[px,a];tlp=[px,py];}if(a>br[1]){br=[px,a];brp=[px,py];}if(b>tr[1]){tr=[px,b];trp=[px,py];}if(b<bl[1]){bl=[px,b];blp=[px,py];}}
+ const Q=[tlp,trp,brp,blp].map(p=>[p[0]/k,p[1]/k]);
+ const ar=Math.abs(Q.reduce((s,p,i)=>{const n=Q[(i+1)%4];return s+(p[0]*n[1]-n[0]*p[1]);},0))/2;
+ if(ar<src.width*src.height*.2)return{quad:full,found:false};
+ return{quad:Q,found:true};}
+var tlp,brp,trp,blp;
+function homography(dst,src){ // maps dst(x,y)->src(u,v)
+ const A=[],B=[];for(let i=0;i<4;i++){const[x,y]=dst[i],[u,v]=src[i];A.push([x,y,1,0,0,0,-u*x,-u*y]);B.push(u);A.push([0,0,0,x,y,1,-v*x,-v*y]);B.push(v);}
+ for(let i=0;i<8;i++){let m=i;for(let r=i+1;r<8;r++)if(Math.abs(A[r][i])>Math.abs(A[m][i]))m=r;[A[i],A[m]]=[A[m],A[i]];[B[i],B[m]]=[B[m],B[i]];
+  for(let r=i+1;r<8;r++){const f=A[r][i]/A[i][i];for(let c=i;c<8;c++)A[r][c]-=f*A[i][c];B[r]-=f*B[i];}}
+ const h=new Array(8);for(let i=7;i>=0;i--){let t=B[i];for(let c=i+1;c<8;c++)t-=A[i][c]*h[c];h[i]=t/A[i][i];}return h;}
+function warpQuad(src,Q){
+ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ let W=Math.max(dist(Q[0],Q[1]),dist(Q[3],Q[2])),H=Math.max(dist(Q[0],Q[3]),dist(Q[1],Q[2]));
+ const k=Math.min(1,2000/Math.max(W,H));W=Math.round(W*k);H=Math.round(H*k);
+ const sc=document.createElement('canvas');sc.width=src.width;sc.height=src.height;const sx=sc.getContext('2d');sx.drawImage(src,0,0);
+ const sd=sx.getImageData(0,0,src.width,src.height).data,sw=src.width,sh=src.height;
+ const hm=homography([[0,0],[W,0],[W,H],[0,H]],Q);
+ const out=document.createElement('canvas');out.width=W;out.height=H;const ox=out.getContext('2d'),od=ox.createImageData(W,H),o=od.data;
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++){const z=hm[6]*x+hm[7]*y+1,u=(hm[0]*x+hm[1]*y+hm[2])/z,v=(hm[3]*x+hm[4]*y+hm[5])/z;
+  const u0=Math.floor(u),v0=Math.floor(v),oi=(y*W+x)*4;
+  if(u0<0||v0<0||u0>=sw-1||v0>=sh-1){o[oi]=o[oi+1]=o[oi+2]=255;o[oi+3]=255;continue;}
+  const fu=u-u0,fv=v-v0,i0=(v0*sw+u0)*4,i1=i0+4,i2=i0+sw*4,i3=i2+4;
+  for(let c=0;c<3;c++)o[oi+c]=(sd[i0+c]*(1-fu)+sd[i1+c]*fu)*(1-fv)+(sd[i2+c]*(1-fu)+sd[i3+c]*fu)*fv;o[oi+3]=255;}
+ ox.putImageData(od,0,0);return out;}
+function enhance(cv){
+ const W=cv.width,H=cv.height,k=Math.max(8,Math.round(Math.max(W,H)/60));
+ const sw=Math.ceil(W/k),sh=Math.ceil(H/k),sm=document.createElement('canvas');sm.width=sw;sm.height=sh;const sx=sm.getContext('2d');sx.imageSmoothingEnabled=true;sx.drawImage(cv,0,0,sw,sh);
+ const id=sx.getImageData(0,0,sw,sh),d=id.data,t=new Uint8ClampedArray(d);
+ for(let pass=0;pass<2;pass++){const a=pass?t:d,b=new Uint8ClampedArray(a);
+  for(let y=0;y<sh;y++)for(let x=0;x<sw;x++)for(let c=0;c<3;c++){let m=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=sw||yy>=sh)continue;const v=a[(yy*sw+xx)*4+c];if(v>m)m=v;}b[(y*sw+x)*4+c]=m;}
+  if(pass)t.set(b);else d.set(b);}
+ sx.putImageData(id,0,0);
+ const bg=document.createElement('canvas');bg.width=W;bg.height=H;const bx=bg.getContext('2d');bx.imageSmoothingEnabled=true;bx.imageSmoothingQuality='high';bx.filter='blur('+k+'px)';bx.drawImage(sm,0,0,W,H);
+ const cx=cv.getContext('2d'),a=cx.getImageData(0,0,W,H),p=a.data,bd=bx.getImageData(0,0,W,H).data;
+ for(let i=0;i<p.length;i+=4)for(let c=0;c<3;c++){let v=p[i+c]/Math.max(40,bd[i+c])*255;v=(v-70)/(238-70)*255;p[i+c]=v<0?0:v>255?255:v;}
+ cx.putImageData(a,0,0);return cv;}
+async function scanPage(blob){
+ const bmp=await createImageBitmap(blob,{imageOrientation:'from-image'});
+ const k=Math.min(1,2600/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);
+ const r=detectQuad(c);const flat=r.found?warpQuad(c,r.quad):c;
+ return enhance(flat);}
+const cvBlob=(c,q)=>new Promise(r=>c.toBlob(r,'image/jpeg',q||.86));
+async function buildPdf(canvases){
+ const enc=new TextEncoder(),parts=[],offs=[];let len=0;
+ const add=u=>{parts.push(u);len+=u.length;};const str=t=>add(enc.encode(t));
+ str('%PDF-1.4\n%\xE2\xE3\n');
+ const n=canvases.length,objs=[];const jp=[];for(const c of canvases)jp.push(new Uint8Array(await (await cvBlob(c)).arrayBuffer()));
+ const o=i=>{offs[i]=len;};
+ o(1);str('1 0 obj\n<</Type/Catalog/Pages 2 0 R>>\nendobj\n');
+ o(2);str('2 0 obj\n<</Type/Pages/Count '+n+'/Kids['+canvases.map((_,i)=>(3+i*3)+' 0 R').join(' ')+']>>\nendobj\n');
+ canvases.forEach((c,i)=>{const pw=595,ph=Math.round(595*c.height/c.width*100)/100,b=3+i*3;
+  o(b);str(b+' 0 obj\n<</Type/Page/Parent 2 0 R/MediaBox[0 0 '+pw+' '+ph+']/Resources<</XObject<</Im0 '+(b+2)+' 0 R>>>>/Contents '+(b+1)+' 0 R>>\nendobj\n');
+  const cs='q '+pw+' 0 0 '+ph+' 0 0 cm /Im0 Do Q';o(b+1);str((b+1)+' 0 obj\n<</Length '+cs.length+'>>\nstream\n'+cs+'\nendstream\nendobj\n');
+  o(b+2);str((b+2)+' 0 obj\n<</Type/XObject/Subtype/Image/Width '+c.width+'/Height '+c.height+'/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length '+jp[i].length+'>>\nstream\n');add(jp[i]);str('\nendstream\nendobj\n');});
+ const total=3+n*3,xr=len;let x='xref\n0 '+total+'\n0000000000 65535 f \n';
+ for(let i=1;i<total;i++)x+=String(offs[i]).padStart(10,'0')+' 00000 n \n';
+ str(x+'trailer\n<</Size '+total+'/Root 1 0 R>>\nstartxref\n'+xr+'\n%%EOF');
+ return new Blob(parts,{type:'application/pdf'});}
 
 /* ---------- camera ---------- */
 const Scan={stream:null,pages:[]};
@@ -326,7 +404,13 @@ function snap(){const v=$('#cam');if(!v.videoWidth)return;const c=document.creat
  shutterFx();c.toBlob(b=>{Scan.pages.push(b);updScan();},'image/jpeg',.92);}
 function undoScan(){Scan.pages.pop();updScan();}
 async function doneScan(){if(!Scan.pages.length){closeScan();return;}
- const fs_=Scan.pages.map((b,i)=>new File([b],'scan-'+(i+1)+'.jpg',{type:'image/jpeg'}));closeScan();await processFiles(fs_,'camera');}
+ const raw=Scan.pages.slice();closeScan();
+ try{busy('تحسين الصور وقصّ الأطراف…',0);const cs=[];
+  for(let i=0;i<raw.length;i++){busy('معالجة الصفحة '+(i+1)+' من '+raw.length+'…',i/raw.length);cs.push(await scanPage(raw[i]));await new Promise(r=>setTimeout(r,0));}
+  busy('تجهيز ملف PDF…',.9);const pdf=await buildPdf(cs);
+  await processFiles([new File([pdf],'scan.pdf',{type:'application/pdf'})],'camera',cs);
+ }catch(e){unbusy();toast('تعذّرت المعالجة: '+(e.message||e));
+  await processFiles(raw.map((b,i)=>new File([b],'scan-'+(i+1)+'.jpg',{type:'image/jpeg'})),'camera');}}
 
 /* ---------- icons / helpers ---------- */
 const SVG=(p)=>'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+p+'</svg>';
@@ -513,7 +597,7 @@ window.__back=()=>{if(!$('#modal').hidden){$('#modal').hidden=true;return true;}
 (async function(){
  try{await openDB();await loadAll();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){toast('تعذّر فتح التخزين: '+e.message);}
  render();scheduleAll();tickReminders();setInterval(tickReminders,30000);
- window.__test={S,analyze,parseDates,remTime,remId,processFiles};
+ window.__test={S,analyze,parseDates,remTime,remId,processFiles,scanPage,buildPdf,cvBlob};
 })();
 </script>
 </body>
