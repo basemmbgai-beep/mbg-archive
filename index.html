@@ -274,6 +274,8 @@ async function renderPdfInto(box,blob){
 
 /* ---------- pages order / merged PDF ---------- */
 const PGT={};
+const isProt=it=>['gmail','email','mijn'].includes(it.source);
+
 async function pageThumb(it,i){const b=await getBlob(it.id+':'+i);if(!b)return '';
  if((it.mimes||[])[i]==='application/pdf')return 'PDF';
  return URL.createObjectURL(b);}
@@ -282,7 +284,7 @@ function pagesBlock(it){const n=it.nb||1;if(n<2&&(it.mimes||[])[0]==='applicatio
  for(let i=0;i<n;i++){const pdf=(it.mimes||[])[i]==='application/pdf';
   h+='<div class="pgrow" style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd,#e5e0d6)"><span class="s" style="width:22px">'+(i+1)+'</span>'+(pdf?'<span class="chip" style="width:54px;text-align:center">PDF</span>':'<img data-pgi="'+i+'" alt="" style="width:54px;height:72px;object-fit:cover;border-radius:6px;background:#eee">')
   +'<span class="grow s">'+(pdf?'ملف PDF':'صفحة مصوّرة')+'</span>'
-  +'<button class="btn sm" data-act="pgUp" data-id="'+it.id+'" data-i="'+i+'"'+(i===0?' disabled':'')+'>▲</button><button class="btn sm" data-act="pgDn" data-id="'+it.id+'" data-i="'+i+'"'+(i===n-1?' disabled':'')+'>▼</button></div>';}
+  +''+(isProt(it)?'<span class="s" title="ملفات الإيميل لا تُحذف">🔒</span>':(n>1?'<button class="btn sm warn" data-act="pgDel" data-id="'+it.id+'" data-i="'+i+'">✕</button>':''))+'<button class="btn sm" data-act="pgUp" data-id="'+it.id+'" data-i="'+i+'"'+(i===0?' disabled':'')+'>▲</button><button class="btn sm" data-act="pgDn" data-id="'+it.id+'" data-i="'+i+'"'+(i===n-1?' disabled':'')+'>▼</button></div>';}
  h+='</div><div class="rowbtn"><button class="btn pri" data-act="pdfDl" data-id="'+it.id+'">تنزيل كل الصفحات كـ PDF مرتّب</button>'+(n>1?'<button class="btn" data-act="pdfMerge" data-id="'+it.id+'">دمجها في ملف PDF واحد داخل البرنامج</button>':'')+'</div>';
  setTimeout(async()=>{for(const im of document.querySelectorAll('img[data-pgi]')){const b=await getBlob(it.id+':'+im.dataset.pgi);if(b)im.src=URL.createObjectURL(b);}},0);
  return h;}
@@ -532,14 +534,14 @@ function vDetail(it){
  const id=it.id,mail=it.mailLink;
  return '<div class="s">الأرشيف ‹ '+(it.kind==='invoice'?'فواتير':it.year)+' ‹ <span dir="ltr">'+esc(it.org)+'</span></div>'
  +'<label class="l">اسم الملف</label><div style="display:flex;gap:6px"><input class="in" style="margin:0 0 8px" dir="auto" data-ibind="title" data-id="'+id+'" value="'+esc(it.title)+'"><button class="btn sm" style="margin-top:4px" data-act="sugg" data-id="'+id+'">اقترح اسماً</button></div>'+(it.subject?'<div class="s" style="margin-bottom:6px">عنوان الرسالة الأصلي: <span dir="auto">'+esc(it.subject)+'</span></div>':'')
- +'<div class="grid2"><div><label class="l">الجهة / الشركة</label><input class="in" dir="auto" data-ibind="org" data-id="'+id+'" value="'+esc(it.org)+'"></div><div><label class="l">التاريخ</label><input class="in" type="date" data-ibind="date" data-id="'+id+'" value="'+esc(it.date)+'"></div></div>'
+ +'<div class="grid2"><div><label class="l">الجهة / الشركة (اكتب اسماً جديداً لإنشاء مجلد جديد أو اختر موجوداً)</label><input class="in" dir="auto" list="orgs" data-ibind="org" data-id="'+id+'" value="'+esc(it.org)+'"><datalist id="orgs">'+[...new Set(S.items.map(x=>x.org))].map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist></div><div><label class="l">التاريخ</label><input class="in" type="date" data-ibind="date" data-id="'+id+'" value="'+esc(it.date)+'"></div></div>'
  +'<div class="chips">'+srcChip(it)+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'" data-act="paid" data-id="'+id+'" style="cursor:pointer">'+(it.status==='paid'?'مدفوعة':'مستحقة')+' (اضغط للتبديل)</span>':'')+'</div>'
  +trBlock(it)+'<div class="rowbtn"><button class="btn" data-act="addCam" data-id="'+id+'">+ إضافة صفحة بالكاميرا</button><button class="btn" data-act="addFile" data-id="'+id+'">+ إضافة ملف / PDF</button></div>'+pagesBlock(it)+'<div class="pv" id="pv"></div>'
  +(it.appts&&it.appts.length?it.appts.map((a,i)=>'<div class="card"><div class="appt"><input class="in" type="date" data-ibind="appts.'+i+'.date" data-id="'+id+'" value="'+a.date+'"><input class="in" type="time" data-ibind="appts.'+i+'.time" data-id="'+id+'" value="'+a.time+'"><button class="x" data-act="apDel" data-id="'+id+'" data-i="'+i+'" aria-label="حذف">×</button></div><input class="in" style="margin-top:6px" data-ibind="appts.'+i+'.title" data-id="'+id+'" value="'+esc(a.title)+'"></div>').join(''):'')
  +'<button class="btn sm" data-act="apAdd" data-id="'+id+'">+ إضافة موعد</button>'
  +'<div class="mail"><div class="s">رابط الرسالة الأصلية (اختياري)</div><input class="in" dir="ltr" style="margin-top:6px" placeholder="https://mail.google.com/…" data-ibind="mailLink" data-id="'+id+'" value="'+esc(mail||'')+'">'+(mail?'<button class="btn sm" data-act="mail" data-id="'+id+'">فتح الرسالة ↗</button>':'')+'</div>'
  +'<details><summary class="s">النص المقروء</summary><textarea class="in" data-ibind="text" data-id="'+id+'" style="margin-top:8px">'+esc(it.text||'')+'</textarea></details>'
- +'<div class="rowbtn"><button class="btn warn" data-act="del" data-id="'+id+'">حذف</button></div>';}
+ +'<div class="rowbtn"><button class="btn" data-act="mergeInto" data-id="'+id+'">ضمّ هذا الملف إلى ملف آخر</button>'+(isProt(it)?'<span class="s">🔒 ملفات الإيميل لا تُحذف نهائياً</span>':'<button class="btn warn" data-act="del" data-id="'+id+'">حذف</button>')+'</div>';}
 
 /* ---------- render ---------- */
 const wide=()=>innerWidth>=980;
@@ -614,6 +616,21 @@ const acts={
   const onlyYear=scoped&&r.i===0;let n=0;
   for(const it of S.items){if(it.org!==org||(inv!==(it.kind==='invoice')))continue;if(onlyYear&&it.year!==S.f.year)continue;it.org=r.v;await putItem(it);n++;}
   if(S.f.org===org)S.f.org=r.v;if(S.openCo===org)S.openCo=r.v;render();toast('تمت إعادة التسمية ('+n+' ملف)');},
+ async pgDel(d){const it=S.items.find(i=>i.id===d.id),i=+d.i,n=it.nb||1;if(isProt(it)||n<2){toast('لا يمكن حذف صفحة من ملف إيميل');return;}
+  if(!await ask('حذف هذه الصفحة من الملف؟'))return;
+  for(let k=i;k<n-1;k++)await putBlob(it.id+':'+k,await getBlob(it.id+':'+(k+1)));
+  await delBlob(it.id+':'+(n-1));const m=it.mimes.slice();m.splice(i,1);it.mimes=m;it.nb=n-1;await putItem(it);render();toast('تم حذف الصفحة');},
+ async mergeInto(d){const it=S.items.find(i=>i.id===d.id);const others=S.items.filter(x=>x.id!==it.id);
+  if(!others.length){toast('لا يوجد ملف آخر');return;}
+  const m=$('#modal');m.hidden=false;m.innerHTML='<div class="box"><p>اختر الملف الذي تريد ضمّ هذا الملف (وصفحاته) إليه</p><select class="in" id="ms">'+others.map(x=>'<option value="'+x.id+'">'+esc(x.org+' · '+x.date+' · '+x.title)+'</option>').join('')+'</select><div class="rw"><button class="btn pri" data-m="ok">ضمّ</button><button class="btn" data-m="x">إلغاء</button></div></div>';
+  const pick=await new Promise(res=>{m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v=$('#ms').value;m.hidden=true;res(b.dataset.m==='ok'?v:null);};});
+  if(!pick)return;const tg=S.items.find(x=>x.id===pick);
+  try{busy('ضمّ الملفات…',.5);const base=tg.nb||1,n=it.nb||1;
+   for(let k=0;k<n;k++){const b=await getBlob(it.id+':'+k);if(b)await putBlob(tg.id+':'+(base+k),b);}
+   tg.mimes=(tg.mimes||[]).concat(it.mimes||[]);tg.nb=base+n;tg.text=((tg.text||'')+'\n'+(it.text||'')).trim();tg.trans='';
+   tg.appts=(tg.appts||[]).concat(it.appts||[]);await putItem(tg);
+   for(let k=0;k<n;k++)await delBlob(it.id+':'+k);await delItem(it.id);S.items=S.items.filter(x=>x.id!==it.id);S.sel=tg.id;render();toast('تم الضمّ');}
+  catch(e){toast('تعذّر الضمّ: '+e.message);}finally{unbusy();}},
  async pgUp(d){const it=S.items.find(i=>i.id===d.id),i=+d.i;await movePage(it,i,i-1);render();},
  async pgDn(d){const it=S.items.find(i=>i.id===d.id),i=+d.i;await movePage(it,i,i+1);render();},
  async pdfDl(d){const it=S.items.find(i=>i.id===d.id);
@@ -631,7 +648,7 @@ const acts={
   catch(e){toast('تعذّر الدمج: '+(e.message||e));}finally{unbusy();}},
  whatAuto(d){const it=S.items.find(i=>i.id===d.id);delete it.what;putItem(it);render();},
  paid(d){const it=S.items.find(i=>i.id===d.id);it.status=it.status==='paid'?'due':'paid';putItem(it);render();},
- async del(d){if(!await ask('حذف هذا الملف نهائياً من الأرشيف؟'))return;const it=S.items.find(i=>i.id===d.id);(it.appts||[]).forEach(cancelAppt);
+ async del(d){const it=S.items.find(i=>i.id===d.id);if(isProt(it)){toast('ملفات الإيميل لا تُحذف');return;}if(!await ask('حذف هذا الملف نهائياً من الأرشيف؟'))return;(it.appts||[]).forEach(cancelAppt);
   for(let i=0;i<(it.nb||1);i++)await delBlob(it.id+':'+i);await delItem(it.id);S.items=S.items.filter(i=>i.id!==it.id);S.sel=null;render();toast('تم الحذف');},
  apAdd(d){const it=S.items.find(i=>i.id===d.id);(it.appts=it.appts||[]).push({id:uid(),date:today(),time:'',title:'موعد'});putItem(it);scheduleItem(it);render();},
  apDel(d){const it=S.items.find(i=>i.id===d.id);cancelAppt(it.appts[+d.i]);it.appts.splice(+d.i,1);putItem(it);render();},
