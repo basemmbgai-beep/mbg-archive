@@ -28,6 +28,10 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
+import android.content.ContentValues;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.util.Base64;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -215,6 +219,27 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 public void run() { web.evaluateJavascript(js, null); }
             });
+        }
+        @JavascriptInterface
+        public void savePdf(String name, String b64) {
+            try {
+                byte[] data = Base64.decode(b64, Base64.DEFAULT);
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    ContentValues cv = new ContentValues();
+                    cv.put(MediaStore.Downloads.DISPLAY_NAME, name);
+                    cv.put(MediaStore.Downloads.MIME_TYPE, "application/pdf");
+                    Uri u = getContentResolver().insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, cv);
+                    OutputStream o = getContentResolver().openOutputStream(u);
+                    o.write(data); o.close();
+                } else {
+                    java.io.File d = android.os.Environment.getExternalStoragePublicDirectory(android.os.Environment.DIRECTORY_DOWNLOADS);
+                    d.mkdirs();
+                    java.io.FileOutputStream o = new java.io.FileOutputStream(new java.io.File(d, name));
+                    o.write(data); o.close();
+                }
+            } catch (Exception e) {
+                sendTr("savefail", false, String.valueOf(e.getMessage()));
+            }
         }
         @JavascriptInterface
         public void openUrl(String url) {

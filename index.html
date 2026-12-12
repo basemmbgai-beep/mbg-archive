@@ -100,6 +100,7 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 'use strict';
 const $=(s,r=document)=>r.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const VERSION='1.01';
 const ANDROID=(typeof Android!=='undefined'&&Android&&typeof Android.schedule==='function')?Android:null;
 const pad=n=>String(n).padStart(2,'0');
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -257,8 +258,38 @@ async function pdfText(buf,name){
  return txt;}
 async function renderPdfInto(box,blob){
  try{await needPdf();const doc=await pdfjsLib.getDocument({data:await blob.arrayBuffer()}).promise;
-  for(let i=1;i<=Math.min(doc.numPages,10);i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:1.4});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;}}
+  for(let i=1;i<=Math.min(doc.numPages,10);i++){const pg=await doc.getPage(i);const vp=pg.getViewport({scale:2.4});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;box.appendChild(c);await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;}}
  catch(e){box.insertAdjacentHTML('beforeend','<div class="s">تعذّر عرض الـPDF الآن (يحتاج إنترنت أول مرة).</div>');}}
+
+/* ---------- pages order / merged PDF ---------- */
+const PGT={};
+async function pageThumb(it,i){const b=await getBlob(it.id+':'+i);if(!b)return '';
+ if((it.mimes||[])[i]==='application/pdf')return 'PDF';
+ return URL.createObjectURL(b);}
+function pagesBlock(it){const n=it.nb||1;if(n<2&&(it.mimes||[])[0]==='application/pdf')return '';
+ let h='<h2>صفحات الملف ('+n+')</h2><div class="card" id="pgl">';
+ for(let i=0;i<n;i++){const pdf=(it.mimes||[])[i]==='application/pdf';
+  h+='<div class="pgrow" style="display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid var(--bd,#e5e0d6)"><span class="s" style="width:22px">'+(i+1)+'</span>'+(pdf?'<span class="chip" style="width:54px;text-align:center">PDF</span>':'<img data-pgi="'+i+'" alt="" style="width:54px;height:72px;object-fit:cover;border-radius:6px;background:#eee">')
+  +'<span class="grow s">'+(pdf?'ملف PDF':'صفحة مصوّرة')+'</span>'
+  +'<button class="btn sm" data-act="pgUp" data-id="'+it.id+'" data-i="'+i+'"'+(i===0?' disabled':'')+'>▲</button><button class="btn sm" data-act="pgDn" data-id="'+it.id+'" data-i="'+i+'"'+(i===n-1?' disabled':'')+'>▼</button></div>';}
+ h+='</div><div class="rowbtn"><button class="btn pri" data-act="pdfDl" data-id="'+it.id+'">تنزيل كل الصفحات كـ PDF مرتّب</button>'+(n>1?'<button class="btn" data-act="pdfMerge" data-id="'+it.id+'">دمجها في ملف PDF واحد داخل البرنامج</button>':'')+'</div>';
+ setTimeout(async()=>{for(const im of document.querySelectorAll('img[data-pgi]')){const b=await getBlob(it.id+':'+im.dataset.pgi);if(b)im.src=URL.createObjectURL(b);}},0);
+ return h;}
+async function movePage(it,i,j){
+ const a=await getBlob(it.id+':'+i),b=await getBlob(it.id+':'+j);
+ await putBlob(it.id+':'+i,b);await putBlob(it.id+':'+j,a);
+ const m=it.mimes.slice();[m[i],m[j]]=[m[j],m[i]];it.mimes=m;await putItem(it);}
+async function itemCanvases(it){
+ const cs=[];
+ for(let i=0;i<(it.nb||1);i++){const b=await getBlob(it.id+':'+i);if(!b)continue;
+  if((it.mimes||[])[i]==='application/pdf'){await needPdf();const doc=await pdfjsLib.getDocument({data:await b.arrayBuffer()}).promise;
+   for(let p=1;p<=doc.numPages;p++){const pg=await doc.getPage(p);const vp=pg.getViewport({scale:2});const c=document.createElement('canvas');c.width=vp.width;c.height=vp.height;await pg.render({canvasContext:c.getContext('2d'),viewport:vp}).promise;cs.push(c);}}
+  else{const bmp=await createImageBitmap(b,{imageOrientation:'from-image'});const k=Math.min(1,2400/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);cs.push(c);}}
+ return cs;}
+function saveBlobFile(blob,name){
+ if(ANDROID&&typeof ANDROID.savePdf==='function'){const r=new FileReader();r.onload=()=>{ANDROID.savePdf(name,String(r.result).split(',')[1]);toast('تم الحفظ في مجلد التنزيلات: '+name);};r.readAsDataURL(blob);return;}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),500);toast('جارٍ التنزيل: '+name);}
+const fileSafe=t=>(t||'ملف').replace(/[\\/:*?"<>|]+/g,' ').trim().slice(0,90);
 
 /* ---------- translation ---------- */
 const TR={};
@@ -465,7 +496,7 @@ function vAppts(){
  return h;}
 function vSettings(){
  const nOk=ANDROID?ANDROID.canNotify():('Notification' in window&&Notification.permission==='granted');
- return '<h1>الإعدادات</h1>'
+ return '<h1>الإعدادات</h1><div class="s" dir="ltr" style="text-align:right">v'+VERSION+'</div>'
  +'<div class="card"><b>التنبيهات</b><label class="l">وقت التنبيه (قبل يومين، قبل يوم، يوم الموعد)</label><input class="in" type="time" data-bind="set.rt" data-after="set" value="'+esc(S.set.rt)+'">'
  +'<div class="s">حالة الإشعارات: '+(nOk?'مفعّلة':'غير مفعّلة')+'</div><div class="rowbtn"><button class="btn sm" data-act="perm">تفعيل الإشعارات</button><button class="btn sm" data-act="testNotif">تجربة الصوت</button></div>'
  +(ANDROID?'<div class="rowbtn"><button class="btn sm" data-act="battery">استثناء من توفير البطارية</button></div><div class="s" style="margin-top:6px">مهم لوصول التنبيهات في وقتها على أندرويد.</div>':'<div class="s" style="margin-top:6px">على الكمبيوتر التنبيهات تعمل والبرنامج مفتوح أو مصغّر قرب الساعة.</div>')+'</div>'
@@ -492,7 +523,7 @@ function vDetail(it){
  +'<label class="l">اسم الملف</label><div style="display:flex;gap:6px"><input class="in" style="margin:0 0 8px" dir="auto" data-ibind="title" data-id="'+id+'" value="'+esc(it.title)+'"><button class="btn sm" style="margin-top:4px" data-act="sugg" data-id="'+id+'">اقترح اسماً</button></div>'+(it.subject?'<div class="s" style="margin-bottom:6px">عنوان الرسالة الأصلي: <span dir="auto">'+esc(it.subject)+'</span></div>':'')
  +'<div class="grid2"><div><label class="l">الجهة / الشركة</label><input class="in" dir="auto" data-ibind="org" data-id="'+id+'" value="'+esc(it.org)+'"></div><div><label class="l">التاريخ</label><input class="in" type="date" data-ibind="date" data-id="'+id+'" value="'+esc(it.date)+'"></div></div>'
  +'<div class="chips">'+srcChip(it)+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'" data-act="paid" data-id="'+id+'" style="cursor:pointer">'+(it.status==='paid'?'مدفوعة':'مستحقة')+' (اضغط للتبديل)</span>':'')+'</div>'
- +trBlock(it)+'<div class="rowbtn"><button class="btn" data-act="addCam" data-id="'+id+'">+ إضافة صفحة بالكاميرا</button><button class="btn" data-act="addFile" data-id="'+id+'">+ إضافة ملف / PDF</button></div><div class="pv" id="pv"></div>'
+ +trBlock(it)+'<div class="rowbtn"><button class="btn" data-act="addCam" data-id="'+id+'">+ إضافة صفحة بالكاميرا</button><button class="btn" data-act="addFile" data-id="'+id+'">+ إضافة ملف / PDF</button></div>'+pagesBlock(it)+'<div class="pv" id="pv"></div>'
  +(it.appts&&it.appts.length?it.appts.map((a,i)=>'<div class="card"><div class="appt"><input class="in" type="date" data-ibind="appts.'+i+'.date" data-id="'+id+'" value="'+a.date+'"><input class="in" type="time" data-ibind="appts.'+i+'.time" data-id="'+id+'" value="'+a.time+'"><button class="x" data-act="apDel" data-id="'+id+'" data-i="'+i+'" aria-label="حذف">×</button></div><input class="in" style="margin-top:6px" data-ibind="appts.'+i+'.title" data-id="'+id+'" value="'+esc(a.title)+'"></div>').join(''):'')
  +'<button class="btn sm" data-act="apAdd" data-id="'+id+'">+ إضافة موعد</button>'
  +'<div class="mail"><div class="s">رابط الرسالة الأصلية (اختياري)</div><input class="in" dir="ltr" style="margin-top:6px" placeholder="https://mail.google.com/…" data-ibind="mailLink" data-id="'+id+'" value="'+esc(mail||'')+'">'+(mail?'<button class="btn sm" data-act="mail" data-id="'+id+'">فتح الرسالة ↗</button>':'')+'</div>'
@@ -572,6 +603,21 @@ const acts={
   const onlyYear=scoped&&r.i===0;let n=0;
   for(const it of S.items){if(it.org!==org||(inv!==(it.kind==='invoice')))continue;if(onlyYear&&it.year!==S.f.year)continue;it.org=r.v;await putItem(it);n++;}
   if(S.f.org===org)S.f.org=r.v;if(S.openCo===org)S.openCo=r.v;render();toast('تمت إعادة التسمية ('+n+' ملف)');},
+ async pgUp(d){const it=S.items.find(i=>i.id===d.id),i=+d.i;await movePage(it,i,i-1);render();},
+ async pgDn(d){const it=S.items.find(i=>i.id===d.id),i=+d.i;await movePage(it,i,i+1);render();},
+ async pdfDl(d){const it=S.items.find(i=>i.id===d.id);
+  try{busy('تجهيز ملف PDF…',.3);const n=it.nb||1;let blob;
+   if(n===1&&(it.mimes||[])[0]==='application/pdf')blob=await getBlob(it.id+':0');
+   else blob=await buildPdf(await itemCanvases(it));
+   saveBlobFile(blob,fileSafe(it.title)+'.pdf');}
+  catch(e){toast('تعذّر إنشاء الـPDF: '+(e.message||e)+' (قد يحتاج إنترنت إذا فيه ملف PDF)');}finally{unbusy();}},
+ async pdfMerge(d){const it=S.items.find(i=>i.id===d.id);
+  try{busy('دمج الصفحات في PDF…',.3);const blob=await buildPdf(await itemCanvases(it));
+   const keep=['gmail','email','mijn'].includes(it.source);
+   if(keep){const k=it.nb||1;await putBlob(it.id+':'+k,blob);it.mimes=(it.mimes||[]).concat(['application/pdf']);it.nb=k+1;}
+   else{const old=it.nb||1;await putBlob(it.id+':0',blob);for(let i=1;i<old;i++)await delBlob(it.id+':'+i);it.mimes=['application/pdf'];it.nb=1;}
+   await putItem(it);render();toast(keep?'أُضيف ملف PDF مدموج (الأصول محفوظة، ملفات الإيميل لا تُحذف)':'تم دمج الصفحات في ملف PDF واحد');}
+  catch(e){toast('تعذّر الدمج: '+(e.message||e));}finally{unbusy();}},
  paid(d){const it=S.items.find(i=>i.id===d.id);it.status=it.status==='paid'?'due':'paid';putItem(it);render();},
  async del(d){if(!await ask('حذف هذا الملف نهائياً من الأرشيف؟'))return;const it=S.items.find(i=>i.id===d.id);(it.appts||[]).forEach(cancelAppt);
   for(let i=0;i<(it.nb||1);i++)await delBlob(it.id+':'+i);await delItem(it.id);S.items=S.items.filter(i=>i.id!==it.id);S.sel=null;render();toast('تم الحذف');},
