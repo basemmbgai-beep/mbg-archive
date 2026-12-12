@@ -242,6 +242,10 @@ public class MainActivity extends Activity {
             }
         }
         @JavascriptInterface
+        public void exitApp() {
+            runOnUiThread(new Runnable() { public void run() { finishAffinity(); } });
+        }
+        @JavascriptInterface
         public boolean canBio() {
             if (android.os.Build.VERSION.SDK_INT < 28) return false;
             try {

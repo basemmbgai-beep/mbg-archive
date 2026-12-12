@@ -89,6 +89,10 @@ label.l{display:block;font-size:13px;color:var(--mu);margin:6px 0 3px}
 #lockscr .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}#lockscr .pad button{height:62px;border-radius:50%;border:0;background:rgba(255,255,255,.16);color:#fff;font:700 24px inherit;font-family:inherit}#lockscr .pad button:active{background:rgba(255,255,255,.32)}
 #gsr{position:absolute;inset-inline:0;top:100%;z-index:50;background:#fff;border:1px solid #dcd6c8;border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);max-height:60vh;overflow:auto;margin-top:4px}
 .gsw{position:relative}.gsi{padding:10px 12px;border-bottom:1px solid #eee;cursor:pointer}.gsi:hover,.gsi:active{background:#eef6f4}.gsi .t{font-weight:700}.gsi .sn{font-size:13px;color:#555;margin-top:3px}.gsi mark{background:#ffe38a;border-radius:3px}.gsn,.gsm{padding:12px;text-align:center;color:#555}.gsm{cursor:pointer;color:#0f6d63;font-weight:700}
+#lockscr .fld{display:flex;justify-content:space-between;align-items:center;background:rgba(255,255,255,.14);border-radius:12px;padding:14px 16px;margin-bottom:10px;font-size:17px}#lockscr .pwb{cursor:pointer}#lockscr .err{color:#ff8a8a;font-size:13px;min-height:20px;font-weight:700;text-align:start;background:none}
+#lockscr .dots{margin:0}#lockscr .lkc{margin-top:12px;background:none;border:1px solid rgba(255,255,255,.5);color:#fff;border-radius:12px;padding:10px 18px;font:600 15px inherit;font-family:inherit}
+.launch{min-height:80vh;display:flex;flex-direction:column;justify-content:center;gap:16px}.launch .lt{font-size:24px;font-weight:800;text-align:center;margin-bottom:12px}
+.lbtn{border:0;border-radius:20px;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.1);padding:24px 18px;font:800 22px inherit;font-family:inherit;color:#0f6d63;display:flex;flex-direction:column;align-items:center;gap:4px}.lbtn.big{background:#0f6d63;color:#fff;padding:34px 18px}.lbtn small{font:500 14px inherit;font-family:inherit;opacity:.85}.lbtn .li{font-size:34px}
 </style>
 </head>
 <body>
@@ -293,24 +297,38 @@ function askPass(msg,again,num){return new Promise(res=>{const m=$('#modal');m.h
  m.onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const v=$('#pw1').value,v2=again?$('#pw2').value:v;m.hidden=true;if(b.dataset.m==='x'||!v){res(null);return;}if(num&&!/^\d{6}$/.test(v)){toast('يجب أن تكون 6 أرقام');res(null);return;}if(v!==v2){toast('القيمتان غير متطابقتين');res(null);return;}res(v);};
  setTimeout(()=>{const i=$('#pw1');if(i)i.focus();},60);});}
 const lockedNow=it=>it&&it.lock&&!S.unl.has(it.id);
-/* app lock screen */
-const AL={buf:'',fails:0,until:0,at:Date.now()};
-function showLock(){if(!S.set.pin)return;const el=$('#lockscr');el.hidden=false;AL.buf='';drawLock('');if(S.set.bio&&ANDROID&&ANDROID.canBio&&ANDROID.canBio())setTimeout(tryBio,300);}
-function drawLock(msg){const el=$('#lockscr');
- el.innerHTML='<div class="lk"><div class="lkt">أرشيف الجهات الرسمية</div><div class="lks">'+esc(msg||'أدخل رمز القفل')+'</div><div class="dots">'+[0,1,2,3,4,5].map(i=>'<i class="'+(i<AL.buf.length?'f':'')+'"></i>').join('')+'</div><div class="pad">'+[1,2,3,4,5,6,7,8,9,'bio',0,'del'].map(k=>k==='bio'?(S.set.bio&&ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button data-k="bio" aria-label="بصمة">☝</button>':'<span></span>'):'<button data-k="'+k+'">'+(k==='del'?'⌫':k)+'</button>').join('')+'</div></div>';}
-async function lockKey(k){
- if(k==='bio'){tryBio();return;}
- if(Date.now()<AL.until){drawLock('انتظر '+Math.ceil((AL.until-Date.now())/1000)+' ثانية');return;}
- if(k==='del')AL.buf=AL.buf.slice(0,-1);else if(AL.buf.length<6)AL.buf+=k;
- drawLock('');
- if(AL.buf.length===6){const ok=await chkLock(S.set.pin,AL.buf);AL.buf='';
-  if(ok){AL.fails=0;$('#lockscr').hidden=true;AL.at=Date.now();}
-  else{AL.fails++;if(AL.fails>=5){AL.until=Date.now()+30000;AL.fails=0;}drawLock('الرمز غير صحيح');if(navigator.vibrate)navigator.vibrate(120);}}}
+/* login gate (name MBG + numeric password) */
+const GW={bio:null};
+async function ensurePw(){if(!S.set.pin){const l=await mkLock('123456');l.len=6;S.set.pin=l;saveSet();}}
+function exitApp(){const el=$('#lockscr');el.hidden=false;el.innerHTML='<div class="lk"><div class="lkt">تم إغلاق البرنامج</div><div class="lks">3 محاولات خاطئة</div></div>';
+ if(ANDROID&&ANDROID.exitApp)ANDROID.exitApp();else{try{window.close();}catch(e){}}}
+function gate(kind){return new Promise(async res=>{
+ await ensurePw();const el=$('#lockscr');el.hidden=false;
+ const len=S.set.pin.len||6;let buf='',open=false,err=false,fails=0,dead=false,chk=false;
+ const canB=()=>!!(S.set.bio&&ANDROID&&ANDROID.canBio&&ANDROID.canBio());
+ const done=ok=>{GW.bio=null;el.hidden=true;el.innerHTML='';res(ok);};
+ const draw=()=>{el.innerHTML='<div class="lk"><div class="lkt">'+(kind==='files'?'ملفاتي':'أرشيف الجهات الرسمية')+'</div><div class="lks">سجّل الدخول</div>'
+  +'<div class="fld"><span>الاسم</span><b dir="ltr">MBG</b></div>'
+  +'<div class="fld pwb" data-k="open"><span>كلمة السر</span><div class="dots">'+Array.from({length:len},(_,i)=>'<i class="'+(i<buf.length?'f':'')+'"></i>').join('')+'</div></div>'
+  +'<div class="err">'+(err?'غلط':'')+'</div>'
+  +(open?'<div class="pad">'+[1,2,3,4,5,6,7,8,9,'x',0,'del'].map(k=>k==='x'?'<span></span>':'<button data-k="'+k+'">'+(k==='del'?'⌫':k)+'</button>').join('')+'</div>':'<div class="lks" style="font-size:14px">اضغط على مربع كلمة السر</div>')
+  +(canB()?'<button class="lkc" data-k="bio">☝ استخدم البصمة</button>':'')
+  +(kind==='files'?'<button class="lkc" data-k="cancel">رجوع</button>':'')+'</div>';};
+ el.onclick=async e=>{const b=e.target.closest('[data-k]');if(!b||dead||chk)return;const k=b.dataset.k;
+  if(k==='open'){open=true;draw();return;}
+  if(k==='cancel'){done(false);return;}
+  if(k==='bio'){GW.bio=ok=>{if(ok)done(true);};tryBio();return;}
+  err=false;if(k==='del')buf=buf.slice(0,-1);else if(buf.length<len)buf+=k;draw();
+  if(buf.length===len){chk=true;const ok=await chkLock(S.set.pin,buf);buf='';chk=false;
+   if(ok)done(true);else{err=true;fails++;if(navigator.vibrate)navigator.vibrate(120);draw();if(fails>=3){dead=true;setTimeout(exitApp,700);}}}};
+ draw();
+ if(canB())setTimeout(()=>{GW.bio=ok=>{if(ok)done(true);};tryBio();},300);});}
 function tryBio(){if(ANDROID&&ANDROID.bio)ANDROID.bio();}
-window.__bioDone=ok=>{if(ok){$('#lockscr').hidden=true;AL.at=Date.now();AL.fails=0;}else drawLock('تعذّرت البصمة، أدخل الرمز');};
-document.addEventListener('click',e=>{const b=e.target.closest('#lockscr [data-k]');if(b)lockKey(b.dataset.k);});
-document.addEventListener('visibilitychange',()=>{if(document.hidden)AL.at=Date.now();else if(S.set.pin&&Date.now()-AL.at>60000)showLock();});
-showLock();
+window.__bioDone=ok=>{if(GW.bio)GW.bio(ok);};
+let hideAt=0,gating=false;
+document.addEventListener('visibilitychange',async()=>{if(document.hidden){hideAt=Date.now();return;}
+ if(hideAt&&Date.now()-hideAt>60000&&!gating){gating=true;S.filesOK=false;S.sel=null;if(!wide())S.view='launch';render();await gate('start');gating=false;}});
+const vLaunch=()=>{const nx=upcoming()[0];return '<div class="launch"><div class="lt">أرشيف الجهات الرسمية</div><button class="lbtn big" data-act="goFiles"><span class="li">📁</span>ملفاتي<small>🔒 تسجيل دخول</small></button><button class="lbtn" data-act="goAppts"><span class="li">📅</span>مواعيدي<small>'+(nx?'القادم: '+esc(nx.a.title||'موعد')+' · '+fd(nx.a.date):'لا مواعيد قادمة')+'</small></button></div>';};
 
 /* ---------- pages order / merged PDF ---------- */
 const PGT={};
@@ -590,7 +608,7 @@ function vSettings(){
  +'<div class="card"><b>قراءة الأوراق (OCR)</b><label class="l">اللغات</label><select class="in" data-bind="set.lang" data-after="set"><option value="nld+eng" '+(S.set.lang==='nld+eng'?'selected':'')+'>هولندي + إنجليزي (أسرع)</option><option value="nld+eng+ara" '+(S.set.lang==='nld+eng+ara'?'selected':'')+'>هولندي + إنجليزي + عربي (أبطأ)</option></select><div class="s">القراءة تحتاج إنترنت أول مرة لتحميل ملفات اللغة.</div></div>'
  +'<div class="card"><b>الحسابات (Gmail)</b><div class="s" style="margin-top:6px">ربط الإيميلات وسحب الرسائل الرسمية تلقائياً هو المرحلة الثانية. يحتاج إعداد إذن Google مرة وحدة.</div></div>'
  +'<div class="card"><b>فهرسة النصوص للبحث</b><div class="s">'+S.items.filter(i=>!(i.text||'').trim()).length+' ملف بلا نص مقروء. اضغط لقراءة نصوص الصور وملفات PDF الممسوحة وحفظها للبحث.</div><div class="rowbtn"><button class="btn" data-act="reindex">فهرسة الملفات الآن</button></div></div>'
- +'<div class="card"><b>قفل البرنامج</b><div class="s">'+(S.set.pin?'القفل مفعّل: يُطلب الرمز عند فتح البرنامج وبعد دقيقة من تركه.':'غير مفعّل.')+'</div><div class="rowbtn">'+(S.set.pin?'<button class="btn" data-act="delPin">إلغاء رمز القفل</button>':'<button class="btn pri" data-act="setPin">تفعيل رمز من 6 أرقام</button>')+(ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button class="btn" data-act="bioToggle">'+(S.set.bio?'☝ إلغاء البصمة':'☝ تفعيل البصمة')+'</button>':'')+'</div></div>'
+ +'<div class="card"><b>تسجيل الدخول</b><div class="s">الاسم: MBG — كلمة السر الافتراضية 123456 (غيّرها من هنا). تُطلب عند فتح البرنامج وعند الدخول إلى «ملفاتي».</div><div class="rowbtn"><button class="btn pri" data-act="setPin">تغيير كلمة السر</button>'+(ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button class="btn" data-act="bioToggle">'+(S.set.bio?'☝ إلغاء البصمة':'☝ تفعيل البصمة')+'</button>':'')+'</div></div>'
  +'<div class="card"><b>الأمان: مجلدات مخفية وملفات مقفلة</b><div class="s">افتح أي ملف ← «إخفاء المجلد بكلمة سر» أو «قفل الملف بكلمة سر».</div><div class="rowbtn"><button class="btn" data-act="openHidden">فتح المجلدات المخفية</button><button class="btn" data-act="relockAll">إعادة الإخفاء والقفل الآن</button></div>'+Object.keys(S.set.hid).filter(o=>S.unl.has('o:'+o)).map(o=>'<div class="s" style="margin-top:6px">مفتوح مؤقتاً: <b>'+esc(o)+'</b> <button class="btn sm" data-act="unhideFolder" data-o="'+esc(o)+'">إلغاء الإخفاء نهائياً</button></div>').join('')+'</div>'
  +'<div class="card"><b>البيانات</b><div class="s">'+VIS().length+' عنصر محفوظ على هذا الجهاز فقط.</div>'+(ANDROID?'':'<div class="rowbtn"><button class="btn sm" data-act="export">نسخة احتياطية</button><button class="btn sm" data-act="import">استعادة</button></div>')+'</div>';}
 function vReview(){const R=S.review;
@@ -639,6 +657,8 @@ function navBar(){const b=(v,l)=>'<button class="'+(S.view===v?'on':'')+'" data-
 function mainHtml(){switch(S.view){case 'list':return vList();case 'inv':return vInv();case 'appts':return vAppts();case 'set':return vSettings();case 'review':return vReview();default:return vHome();}}
 function render(){
  const app=$('#app');const it=S.items.find(i=>i.id===S.sel);
+ if(!wide()&&!S.filesOK&&!['launch','appts','review'].includes(S.view)){S.view='launch';S.sel=null;}
+ if(S.view==='launch'){app.innerHTML='<div class="page">'+vLaunch()+'</div>';return;}
  if(S.view==='review'){app.innerHTML='<div class="page">'+vReview()+'</div>';window.scrollTo(0,0);return;}
  if(wide()){app.innerHTML='<div class="shell"><aside>'+side()+'</aside><main>'+mainHtml()+'</main><section class="detail">'+vDetail(it)+'</section></div>';}
  else if(it){app.innerHTML='<div class="page"><button class="btn sm" data-act="back">‹ رجوع</button><div class="sp"></div>'+vDetail(it)+'</div>';}
@@ -663,7 +683,7 @@ function askName(msg,val,scopes){return new Promise(res=>{const m=$('#modal');m.
  setTimeout(()=>{const i=$('#mi');if(i)i.focus();},60);});}
 const AFTER={set(){saveSet();scheduleAll();},path(){const R=S.review;const p=R.kind==='invoice'?'فواتير ‹ '+R.org:(+R.date.slice(0,4)||'')+' ‹ '+R.org;$('#path').textContent='سيُحفظ في: الأرشيف ‹ '+p;}};
 const acts={
- nav(d){S.view=d.v;S.sel=null;if(d.v==='home'){S.f={year:null,org:null,kind:null,q:''};}render();},
+ async nav(d){if(!wide()&&!S.filesOK&&d.v!=='appts'){if(!await gate('files'))return;S.filesOK=true;}S.view=d.v;S.sel=null;if(d.v==='home'){S.f={year:null,org:null,kind:null,q:''};}render();},
  back(){S.sel=null;render();},
  all(){S.f={year:null,org:null,kind:null,q:''};S.view='list';S.sel=null;render();},
  year(d){S.f.year=+d.y;render();},
@@ -671,7 +691,9 @@ const acts={
  org(d){S.f={year:+d.y,org:d.o,kind:null,q:''};S.view='list';S.sel=null;render();},
  co(d){S.openCo=S.openCo===d.co?null:d.co;render();},
  gsAll(d){S.f.q=d.q;S.view='list';S.sel=null;render();},
- async open(d){const it=S.items.find(i=>i.id===d.id);if(lockedNow(it)){const pw=await askPass('هذا الملف مقفل بكلمة سر');if(!pw)return;if(!await chkLock(it.lock,pw)){toast('كلمة السر غير صحيحة');return;}S.unl.add(it.id);}S.sel=d.id;render();},
+ async goFiles(){if(!await gate('files'))return;S.filesOK=true;S.f={year:null,org:null,kind:null,q:''};S.view='home';S.sel=null;render();},
+ goAppts(){S.view='appts';S.sel=null;render();},
+ async open(d){if(!wide()&&!S.filesOK){if(!await gate('files'))return;S.filesOK=true;}const it=S.items.find(i=>i.id===d.id);if(lockedNow(it)){const pw=await askPass('هذا الملف مقفل بكلمة سر');if(!pw)return;if(!await chkLock(it.lock,pw)){toast('كلمة السر غير صحيحة');return;}S.unl.add(it.id);}S.sel=d.id;render();},
  scan(){S.addTo=null;openScan();},addCam(d){S.addTo=d.id;openScan();},addFile(d){S.addTo=d.id;$('#fi').click();},snap,scanUndo:undoScan,scanDone:doneScan,scanClose:closeScan,
  scanGallery(){closeScan();$('#fi').click();},
  pick(){S.addTo=null;$('#fi').click();},
@@ -720,9 +742,9 @@ const acts={
  async unhideFolder(d){const o=d.o,l=S.set.hid[o];const pw=await askPass('كلمة السر لإلغاء إخفاء «'+o+'» نهائياً');if(!pw)return;if(!await chkLock(l,pw)){toast('كلمة السر غير صحيحة');return;}delete S.set.hid[o];S.unl.delete('o:'+o);saveSet();render();toast('أُلغي الإخفاء');},
  async reindex(){const todo=S.items.filter(i=>!(i.text||'').trim());if(!todo.length){toast('كل الملفات مفهرسة بنصوصها');return;}
   let n=0;try{for(const it of todo){busy('فهرسة النص '+(++n)+' من '+todo.length+'…',n/todo.length);await ensureText(it);}toast('تمت فهرسة '+n+' ملف');}catch(e){toast('تعذّرت الفهرسة (تحتاج إنترنت أول مرة): '+(e.message||e));}finally{unbusy();}render();},
- async setPin(){const pw=await askPass('اختر رمز قفل من 6 أرقام',true,true);if(!pw)return;S.set.pin=await mkLock(pw);saveSet();render();toast('تم تفعيل قفل البرنامج');},
- async delPin(){const pw=await askPass('أدخل رمز القفل لإلغائه',false,true);if(!pw)return;if(!await chkLock(S.set.pin,pw)){toast('الرمز غير صحيح');return;}delete S.set.pin;S.set.bio=false;saveSet();render();toast('أُلغي قفل البرنامج');},
- bioToggle(){if(!S.set.pin){toast('فعّل رمز القفل أولاً');return;}S.set.bio=!S.set.bio;saveSet();render();toast(S.set.bio?'تم تفعيل البصمة':'أُلغيت البصمة');},
+ async setPin(){await ensurePw();const old=await askPass('أدخل كلمة السر الحالية',false,true);if(!old)return;if(!await chkLock(S.set.pin,old)){toast('كلمة السر غير صحيحة');return;}
+  const pw=await askPass('كلمة السر الجديدة (6 أرقام)',true,true);if(!pw)return;const l=await mkLock(pw);l.len=6;S.set.pin=l;saveSet();render();toast('تم تغيير كلمة السر');},
+ bioToggle(){S.set.bio=!S.set.bio;saveSet();render();toast(S.set.bio?'تم تفعيل البصمة':'أُلغيت البصمة');},
  async pgDn(d){const it=S.items.find(i=>i.id===d.id),i=+d.i;await movePage(it,i,i+1);render();},
  async pdfDl(d){const it=S.items.find(i=>i.id===d.id);
   try{busy('تجهيز ملف PDF…',.3);const n=it.nb||1;let blob;
@@ -762,12 +784,13 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.id==='fi'){processFiles(t.files,'file');t.value='';}});
 window.addEventListener('resize',()=>{if(!S.review)render();});
 window.__back=()=>{if(!$('#modal').hidden){$('#modal').hidden=true;return true;}if(!$('#scan').hidden){closeScan();return true;}
- if(S.review){S.review=null;S.view='home';render();return true;}if(S.sel&&!wide()){S.sel=null;render();return true;}if(S.view!=='home'){S.view='home';render();return true;}return false;};
+ if(S.review){S.review=null;S.view='home';render();return true;}if(S.sel&&!wide()){S.sel=null;render();return true;}if(!wide()&&(S.view==='home'||(S.view==='appts'&&!S.filesOK))){S.filesOK=false;S.view='launch';render();return true;}if(S.view==='launch')return false;if(S.view!=='home'){S.view='home';render();return true;}return false;};
 
 /* ---------- start ---------- */
 (async function(){
+ S.view=wide()?'home':'launch';S.filesOK=false;const g0=gate('start');
  try{await openDB();await loadAll();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){toast('تعذّر فتح التخزين: '+e.message);}
- render();scheduleAll();tickReminders();setInterval(tickReminders,30000);
+ await g0;render();scheduleAll();tickReminders();setInterval(tickReminders,30000);
  window.__test={explainDoc,S,analyze,parseDates,remTime,remId,processFiles,scanPage,buildPdf,cvBlob};
 })();
 </script>
