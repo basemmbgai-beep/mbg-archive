@@ -355,7 +355,7 @@ function tryBio(){if(ANDROID&&ANDROID.bio)ANDROID.bio();}
 window.__bioDone=ok=>{if(GW.bio)GW.bio(ok);};
 let hideAt=0,gating=false;
 document.addEventListener('visibilitychange',async()=>{if(document.hidden){hideAt=Date.now();return;}
- if(hideAt&&Date.now()-hideAt>60000&&!gating){gating=true;S.filesOK=false;S.sel=null;if(!wide())S.view='launch';render();await gate('start');gating=false;}});
+ if(hideAt&&Date.now()-hideAt>60000&&!gating){gating=true;S.filesOK=false;S.sel=null;S.view='launch';render();await gate('start');gating=false;}});
 const vNum=v=>(v||'0').split('.').map(Number);
 const newer=(a,b)=>{const x=vNum(a),y=vNum(b);for(let i=0;i<3;i++){if((x[i]||0)!==(y[i]||0))return(x[i]||0)>(y[i]||0);}return false;};
 async function checkUpdate(){try{S.chk='';const r=await fetch('https://raw.githubusercontent.com/basemmbgai-beep/mbg-archive/main/package.json?t='+Date.now(),{cache:'no-store'});if(!r.ok){S.chk='err';return S.chk;}const j=await r.json();const v=(j.version||'').split('.').slice(-3);const nv='1.'+String(parseInt(v[2]||0)).padStart(2,'0');
@@ -1254,7 +1254,7 @@ function side(){
  const ys=years();
  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><img src="'+LOGO+'" alt="" style="width:38px;height:38px;border-radius:9px"><b style="font-size:18px">أرشيف الجهات الرسمية</b></div>'
  +'<button class="btn pri" style="width:100%;margin-bottom:8px" data-act="scan">+ مسح ورقة</button><button class="btn" style="width:100%" data-act="pick">إضافة ملف</button>'
- +'<div class="sp"></div><div class="side-i '+(S.view==='home'?'on':'')+'" data-act="nav" data-v="home"><span>الرئيسية</span></div>'
+ +'<div class="sp"></div><div class="side-i" data-act="toLaunch"><span>🏠 الشاشة الرئيسية</span></div><div class="side-i '+(S.view==='home'?'on':'')+'" data-act="nav" data-v="home"><span>الأرشيف</span></div>'
  +'<div class="side-i '+(S.view==='list'&&!S.f.year&&!S.f.org&&!S.f.kind?'on':'')+'" data-act="all"><span>كل الملفات</span><span class="mu">'+VIS().filter(i=>i.org!=='مواعيدي').length+'</span></div>'
  +'<div class="side-i" data-act="goFavs"><span>📍 عناوين</span></div><div class="side-i" data-act="goMgmt"><span>📊 إدارة</span></div>'
  +'<div class="side-i '+(S.view==='appts'?'on':'')+'" style="color:var(--am)" data-act="nav" data-v="appts"><span>المواعيد القادمة</span><span>'+upcoming().length+'</span></div>'
@@ -1577,7 +1577,7 @@ Object.assign(acts,{devOpts(){const m=$('#modal');m.hidden=false;const NM={files
 
 /* ---------- start ---------- */
 (async function(){
- S.view=wide()?'home':'launch';S.filesOK=false;const g0=gate('start');
+ S.view='launch';S.filesOK=false;const g0=gate('start');
  try{await openDB();await loadAll();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){toast('تعذّر فتح التخزين: '+e.message);}
  if(!S.set.gv2){S.set.gv2=1;S.set.synced={};S.set.msync={};saveSet();}
  await g0;render();autoSync();pullSoon();scheduleAll();tickReminders();setInterval(tickReminders,30000);
