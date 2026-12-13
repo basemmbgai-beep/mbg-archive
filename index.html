@@ -327,7 +327,7 @@ function gate(kind){return new Promise(async res=>{
  await ensurePw();const el=$('#lockscr');el.hidden=false;
  const lk=(kind==='files'&&S.set.pinF)?S.set.pinF:S.set.pin;const len=lk.len||6;let buf='',open=false,err=false,fails=0,dead=false,chk=false;
  const canB=()=>!!((kind==='files'?S.set.bioF:S.set.bio)&&ANDROID&&ANDROID.canBio&&ANDROID.canBio());
- const done=ok=>{GW.bio=null;el.hidden=true;el.innerHTML='';res(ok);};
+ const done=ok=>{GW.bio=null;document.removeEventListener('keydown',kd);el.hidden=true;el.innerHTML='';res(ok);};
  const draw=()=>{el.innerHTML='<div class="lk">'+logoImg(84)+'<div class="lkt">'+(kind==='files'?'ملفاتي':'أرشيف الجهات الرسمية')+'</div><div class="lks">سجّل الدخول</div>'
   +'<div class="fld"><span>الاسم</span><b dir="ltr">MBG</b></div>'
   +'<div class="fld pwb" data-k="open"><span>كلمة السر</span><div class="dots">'+Array.from({length:len},(_,i)=>'<i class="'+(i<buf.length?'f':'')+'"></i>').join('')+'</div></div>'
@@ -335,13 +335,20 @@ function gate(kind){return new Promise(async res=>{
   +(open?'<div class="pad">'+[1,2,3,4,5,6,7,8,9,'x',0,'del'].map(k=>k==='x'?'<span></span>':'<button data-k="'+k+'">'+(k==='del'?'⌫':k)+'</button>').join('')+'</div>':'<div class="lks" style="font-size:14px">اضغط على مربع كلمة السر</div>')
   +(canB()?'<button class="lkc" data-k="bio">☝ استخدم البصمة</button>':'')
   +(kind==='files'?'<button class="lkc" data-k="cancel">رجوع</button>':'')+'</div>';};
- el.onclick=async e=>{const b=e.target.closest('[data-k]');if(!b||dead||chk)return;const k=b.dataset.k;
+ const press=async k=>{if(dead||chk)return;
   if(k==='open'){open=true;draw();return;}
   if(k==='cancel'){done(false);return;}
   if(k==='bio'){GW.bio=ok=>{if(ok)done(true);};tryBio();return;}
   err=false;if(k==='del')buf=buf.slice(0,-1);else if(buf.length<len)buf+=k;draw();
   if(buf.length===len){chk=true;const ok=await chkLock(lk,buf);buf='';chk=false;
    if(ok)done(true);else{err=true;fails++;if(navigator.vibrate)navigator.vibrate(120);draw();if(fails>=3){dead=true;setTimeout(exitApp,700);}}}};
+ el.onclick=e=>{const b=e.target.closest('[data-k]');if(b)press(b.dataset.k);};
+ const kd=e=>{if(el.hidden||e.ctrlKey||e.metaKey||e.altKey)return;const t=e.key;
+  if(/^[0-9]$/.test(t)){e.preventDefault();if(!open){open=true;draw();}press(t);}
+  else if(t==='Backspace'){e.preventDefault();if(open)press('del');}
+  else if(t==='Enter'||t===' '){e.preventDefault();if(!open){open=true;draw();}}
+  else if(t==='Escape'&&kind==='files'){press('cancel');}};
+ document.addEventListener('keydown',kd);
  draw();
  if(canB())setTimeout(()=>{GW.bio=ok=>{if(ok)done(true);};tryBio();},300);});}
 function tryBio(){if(ANDROID&&ANDROID.bio)ANDROID.bio();}
