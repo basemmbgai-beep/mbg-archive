@@ -150,7 +150,7 @@ function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open('mbgarch
 function idb(store,mode,fn){return new Promise((res,rej)=>{const t=db.transaction(store,mode);const r=fn(t.objectStore(store));
  t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error);});}
 const putItem=it=>idb('items','readwrite',s=>s.put(it)).then(r=>{try{autoSync();}catch(e){}return r;});
-const delItem=id=>idb('items','readwrite',s=>s.delete(id));
+const delItem=id=>{try{S.set.tomb=S.set.tomb||{};S.set.tomb[id]=Date.now();saveSet();}catch(e){}return idb('items','readwrite',s=>s.delete(id)).then(r=>{try{autoSync();}catch(e){}return r;});};
 const putBlob=(k,b)=>idb('blobs','readwrite',s=>s.put(b,k));
 const getBlob=k=>idb('blobs','readonly',s=>s.get(k));
 const delBlob=k=>idb('blobs','readwrite',s=>s.delete(k));
@@ -1035,6 +1035,7 @@ async function runAuto(){if(_autoRun||!navigator.onLine)return;const g=GH();if(!
  try{for(const it of S.items){const k=metaKey(it);if(S.set.synced[it.id]&&S.set.msync[it.id]===k)continue;
    if(!S.set.synced[it.id])for(let i=0;i<(it.nb||0);i++){const b=await getBlob(it.id+':'+i);if(b)await ghPut(ghFile(it,i),await b64(b));}
    await ghPut(ghBase(it)+'/معلومات.json',b64s(k));S.set.synced[it.id]=1;S.set.msync[it.id]=k;saveSet();n++;}
+  S.set.tombSent=S.set.tombSent||{};for(const id of Object.keys(S.set.tomb||{})){if(S.set.tombSent[id])continue;await ghPut('mbg/_deleted/'+id+'.json',b64s('1'));S.set.tombSent[id]=1;saveSet();}
   S.set.lastSync=Date.now();saveSet();}
  catch(e){err=1;S.set.syncErr=String(e.message||e);saveSet();}
  _autoRun=false;if(err)toast('تعذّر الرفع التلقائي، سيُعاد لاحقاً');else if(n)toast('رُفعت نسخة أونلاين ('+n+')');if(S.view==='set')render();}
@@ -1047,6 +1048,38 @@ async function ghSync(){const g=GH();if(!g.repo||!g.token){toast('أدخل ال�
    await ghPut(ghBase(it)+'/معلومات.json',b64s(JSON.stringify(it)));S.set.synced[it.id]=1;(S.set.msync=S.set.msync||{})[it.id]=metaKey(it);saveSet();}
   unbusy();toast('تم رفع '+todo.length+' ملف (لا يُحذف شيء أونلاين أبداً)');}
  catch(e){unbusy();toast('تعذّر الرفع: '+e.message);}render();}
+
+/* ---------- two-way sync (pull from GitHub) ---------- */
+async function ghRaw(url){const g=GH();return fetch(url,{headers:{Authorization:'Bearer '+g.token,Accept:'application/vnd.github+json'}});}
+const unb64=t=>{const bin=atob(String(t).replace(/\s/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;};
+async function ghBlobBytes(sha){const r=await ghRaw('https://api.github.com/repos/'+GH().repo+'/git/blobs/'+sha);if(!r.ok)throw new Error('blob '+r.status);return unb64((await r.json()).content);}
+let _pulling=false;
+async function ghPull(quiet){const g=GH();if(_pulling||!g.repo||!g.token||!navigator.onLine)return 0;_pulling=true;let ch=0;
+ try{S.set.rsha=S.set.rsha||{};S.set.synced=S.set.synced||{};S.set.msync=S.set.msync||{};S.set.gpath=S.set.gpath||{};S.set.tomb=S.set.tomb||{};
+  const r=await ghRaw('https://api.github.com/repos/'+g.repo+'/git/trees/HEAD?recursive=1&t='+Date.now());
+  if(r.status===404||r.status===409){_pulling=false;return 0;}if(!r.ok)throw new Error('tree '+r.status);
+  const tree=(await r.json()).tree||[];const files=tree.filter(x=>x.type==='blob'&&x.path.startsWith('mbg/'));
+  const dead=new Set(files.filter(x=>/^mbg\/_deleted\/[^\/]+\.json$/.test(x.path)).map(x=>x.path.split('/').pop().slice(0,-5)));
+  for(const id of dead){const L=S.items.find(i=>i.id===id);if(L&&!(S.set.tomb[id])){for(let i=0;i<(L.nb||1);i++)await delBlob(L.id+':'+i);await idb('items','readwrite',st=>st.delete(id));S.items=S.items.filter(i=>i.id!==id);ch++;}S.set.tomb[id]=S.set.tomb[id]||Date.now();S.set.tombSent=S.set.tombSent||{};S.set.tombSent[id]=1;}
+  const metas=files.filter(x=>/\/معلومات\.json$/.test(x.path)&&!x.path.startsWith('mbg/_deleted/'));let k=0;
+  for(const m of metas){const dir=m.path.slice(0,-'/معلومات.json'.length);
+   try{const rs=await (async()=>{const rr=await ghBlobBytes(m.sha);return JSON.parse(new TextDecoder().decode(rr));})();const id=rs.id;if(!id||dead.has(id)||S.set.tomb[id])continue;
+    if(S.set.rsha[id]===m.sha)continue;
+    const L=S.items.find(i=>i.id===id);const rk=metaKey(rs);
+    const getFiles=async()=>{const fs_=files.filter(x=>x.path.startsWith(dir+'/')&&x.path!==m.path&&x.path.slice(dir.length+1).indexOf('/')<0).sort((a,b)=>a.path.localeCompare(b.path,undefined,{numeric:true}));
+     for(let i=0;i<(rs.nb||0)&&i<fs_.length;i++){const by=await ghBlobBytes(fs_[i].sha);await putBlob(id+':'+i,new Blob([by],{type:(rs.mimes||[])[i]||'application/octet-stream'}));}};
+    if(!L){busy('مزامنة من الأونلاين… '+(++k),.5);await getFiles();await idb('items','readwrite',st=>st.put(rs));S.items.push(rs);S.set.gpath[id]=dir;S.set.synced[id]=1;S.set.msync[id]=rk;ch++;}
+    else if(metaKey(L)===rk){S.set.msync[id]=rk;S.set.synced[id]=1;S.set.gpath[id]=S.set.gpath[id]||dir;}
+    else if(S.set.msync[id]===metaKey(L)){ if((L.nb||0)!==(rs.nb||0)||JSON.stringify(L.mimes)!==JSON.stringify(rs.mimes))await getFiles();await idb('items','readwrite',st=>st.put(rs));Object.keys(L).forEach(x=>delete L[x]);Object.assign(L,rs);S.set.msync[id]=rk;ch++;}
+    S.set.rsha[id]=m.sha;saveSet();}catch(e){if(!quiet)console.warn('pull',m.path,e);}}
+  unbusy();S.set.lastPull=Date.now();saveSet();}
+ catch(e){unbusy();S.set.syncErr='سحب: '+String(e.message||e);saveSet();}
+ _pulling=false;if(ch){try{scheduleAll();}catch(e){}toast('تمت مزامنة '+ch+' من الأونلاين');if(S.view!=='review')render();}return ch;}
+async function ghTwoWay(quiet){await ghPull(quiet);await runAuto();}
+let _pt=0;const pullSoon=()=>{const g=GH();if(!g.auto||!g.repo||!g.token)return;clearTimeout(_pt);_pt=setTimeout(()=>ghPull(true).then(()=>runAuto()),2500);};
+setInterval(()=>{if(!document.hidden)pullSoon();},90000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullSoon();});
+window.addEventListener('online',pullSoon);
 function shareText(t){if(ANDROID&&ANDROID.share){ANDROID.share(t);return;}if(navigator.share){navigator.share({text:t}).catch(()=>{});return;}window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');}
 function placeMsg(p){return [p.name,p.address||p.city,p.phone,p.maps||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(placeQ(p))),p.parking?'🅿️ أقرب موقف: '+(p.parking.name||'')+(p.parking.dist!=null?' ('+p.parking.dist+' م)':'')+' https://www.google.com/maps/search/?api=1&query='+p.parking.lat+','+p.parking.lon:'',p.notes].filter(Boolean).join('\n');}
 function shareFlow(ps){const m=$('#modal');m.hidden=false;let i=0;
@@ -1143,7 +1176,7 @@ function vSettings(){
  +'<div class="card"><b>قراءة الأوراق (OCR)</b><label class="l">اللغات</label><select class="in" data-bind="set.lang" data-after="set"><option value="nld+eng" '+(S.set.lang==='nld+eng'?'selected':'')+'>هولندي + إنجليزي (أسرع)</option><option value="nld+eng+ara" '+(S.set.lang==='nld+eng+ara'?'selected':'')+'>هولندي + إنجليزي + عربي (أبطأ)</option></select><div class="s">القراءة تحتاج إنترنت أول مرة لتحميل ملفات اللغة.</div></div>'
  +'<div class="card"><b>خيارات المطور</b><div class="s">تغيير أيقونات وأسماء أزرار الشاشة الرئيسية.</div><div class="rowbtn"><button class="btn sm" data-act="devOpts">🛠 تعديل الأيقونات والأسماء</button></div></div>'
  +'<div class="card"><b>الحسابات (Gmail)</b><div class="s" style="margin-top:6px">ربط الإيميلات وسحب الرسائل الرسمية تلقائياً هو المرحلة الثانية. يحتاج إعداد إذن Google مرة وحدة.</div></div>'
- +'<div class="card"><b>النسخة الأونلاين (GitHub)</b><div class="s">مستودع خاص Private تنشئه أنت. الرمز يُحفظ على جهازك فقط. الرفع فقط، ولا يحذف أي ملف أونلاين.</div><input class="in" dir="ltr" data-ghk="repo" placeholder="username/repo" value="'+esc(GH().repo||'')+'"><input class="in" dir="ltr" type="password" data-ghk="token" placeholder="Fine-grained token (Contents: write)" value="'+esc(GH().token||'')+'"><div class="s">'+S.items.filter(i=>!(S.set.synced||{})[i.id]||(S.set.msync||{})[i.id]!==metaKey(i)).length+' ملف لم يُرفع بعد</div><label class="s" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" data-ghauto '+(GH().auto?'checked':'')+'> رفع تلقائي بعد كل حفظ أو تعديل (يحتاج إنترنت)</label><div class="s">'+(S.set.lastSync?'آخر رفع تلقائي: '+new Date(S.set.lastSync).toLocaleString('ar'):'')+(S.set.syncErr?' · آخر خطأ: '+esc(S.set.syncErr):'')+'</div><button class="btn pri" data-act="ghSync">ارفع الآن</button></div>'
+ +'<div class="card"><b>النسخة الأونلاين (GitHub)</b><div class="s">مستودع خاص Private تنشئه أنت. الرمز يُحفظ على جهازك فقط. الرفع فقط، والحذف والتعديل بينتقلوا بين الأجهزة بالمزامنة.</div><input class="in" dir="ltr" data-ghk="repo" placeholder="username/repo" value="'+esc(GH().repo||'')+'"><input class="in" dir="ltr" type="password" data-ghk="token" placeholder="Fine-grained token (Contents: write)" value="'+esc(GH().token||'')+'"><div class="s">'+S.items.filter(i=>!(S.set.synced||{})[i.id]||(S.set.msync||{})[i.id]!==metaKey(i)).length+' ملف لم يُرفع بعد</div><label class="s" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" data-ghauto '+(GH().auto?'checked':'')+'> مزامنة تلقائية بين الأجهزة (رفع وسحب) بعد كل حفظ أو تعديل</label><div class="s">'+(S.set.lastSync?'آخر رفع تلقائي: '+new Date(S.set.lastSync).toLocaleString('ar'):'')+(S.set.syncErr?' · آخر خطأ: '+esc(S.set.syncErr):'')+'</div><div class="rowbtn"><button class="btn pri" data-act="ghSync">ارفع الآن</button><button class="btn" data-act="ghTwo">🔄 مزامنة بالاتجاهين الآن</button></div><div class="s">'+(S.set.lastPull?'آخر سحب: '+new Date(S.set.lastPull).toLocaleString('ar'):'')+'</div></div>'
  +'<div class="card"><b>فهرسة النصوص للبحث</b><div class="s">'+S.items.filter(i=>!(i.text||'').trim()).length+' ملف بلا نص مقروء. اضغط لقراءة نصوص الصور وملفات PDF الممسوحة وحفظها للبحث.</div><div class="rowbtn"><button class="btn" data-act="reindex">فهرسة الملفات الآن</button></div></div>'
  +'<div class="card"><b>تسجيل الدخول</b><div class="s">الاسم: MBG. كلمة السر الافتراضية 123456.</div>'
  +'<div style="margin-top:10px"><b class="s">كلمة سر البرنامج (عند فتح البرنامج)</b><div class="rowbtn" style="margin-top:4px"><button class="btn pri" data-act="setPin" data-w="p">تغيير</button>'+(ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button class="btn" data-act="bioToggle" data-w="p">'+(S.set.bio?'☝ إلغاء البصمة':'☝ تفعيل البصمة')+'</button>':'')+'</div></div>'
@@ -1344,6 +1377,7 @@ const acts={
  rvDel(d){S.review.appts.splice(+d.i,1);render();},
  async rvLow(){S.review.org='غير مهم';S.review.kind='doc';await acts.rvSave();},
  ghSync(){ghSync();},
+ async ghTwo(){const g=GH();if(!g.repo||!g.token){toast('أدخل المستودع والرمز أولاً');return;}busy('مزامنة…',.3);const n=await ghPull();unbusy();await runAuto();toast(n?'تمت المزامنة':'كل شيء محدّث');render();},
  rvCancel(){S.review=null;S.view='home';render();setTimeout(nextSiteFile,300);},
  async rvSave(){const R=S.review;const org=clean1(R.org)||'غير مصنّف';
   const it={id:R.id,title:clean1(R.title)||'ورقة',subject:clean1(R.subject||''),org,date:R.date||today(),year:+(R.date||today()).slice(0,4),kind:R.kind,source:R.source,status:R.kind==='invoice'?'due':'',mailLink:R.mailLink||'',text:R.text,mimes:R.mimes,nb:R.blobs.length,appts:R.appts.filter(a=>a.date),account:'',createdAt:Date.now()};
@@ -1508,7 +1542,7 @@ Object.assign(acts,{devOpts(){const m=$('#modal');m.hidden=false;const NM={files
  S.view=wide()?'home':'launch';S.filesOK=false;const g0=gate('start');
  try{await openDB();await loadAll();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){toast('تعذّر فتح التخزين: '+e.message);}
  if(!S.set.gv2){S.set.gv2=1;S.set.synced={};S.set.msync={};saveSet();}
- await g0;render();autoSync();scheduleAll();tickReminders();setInterval(tickReminders,30000);
+ await g0;render();autoSync();pullSoon();scheduleAll();tickReminders();setInterval(tickReminders,30000);
  
 window.__test={apptsFromText,handleCands,parseVoiceAppt,explainDoc,S,analyze,parseDates,remTime,remId,processFiles,scanPage,buildPdf,cvBlob};
 })();
