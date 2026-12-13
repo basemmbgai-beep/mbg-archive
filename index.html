@@ -1025,7 +1025,7 @@ function pickFolder(msg,opts,cur){return new Promise(res=>{const m=$('#modal');m
   m.hidden=true;res(b.dataset.m==='ok'?val:null);};});}
 
 /* ---------- GitHub online copy ---------- */
-const GH=()=>S.set.gh||{};
+const GH=()=>{const g=S.set.gh||{};if(g.repo){const r=String(g.repo).trim().replace(/^https?:\/\/(www\.)?github\.com\//i,'').replace(/\.git$/i,'').replace(/\/+$/,'').split('/').slice(0,2).join('/');if(r!==g.repo)return Object.assign({},g,{repo:r});}return g;};
 async function ghApi(path,method,body){const g=GH();const r=await fetch('https://api.github.com/repos/'+g.repo+'/contents/'+path.split('?')[0].split('/').map(encodeURIComponent).join('/')+(path.includes('?')?'?'+path.split('?')[1]:''),{method:method||'GET',headers:{Authorization:'Bearer '+g.token,Accept:'application/vnd.github+json'},body:body?JSON.stringify(body):undefined});return r;}
 const b64=async b=>{const buf=new Uint8Array(await b.arrayBuffer());let s='';for(let i=0;i<buf.length;i+=0x8000)s+=String.fromCharCode.apply(null,buf.subarray(i,i+0x8000));return btoa(s);};
 const b64s=t=>btoa(unescape(encodeURIComponent(t)));
