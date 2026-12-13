@@ -1044,7 +1044,7 @@ async function runAuto(){if(_autoRun||!navigator.onLine)return;const g=GH();if(!
    await ghPut(ghBase(it)+'/معلومات.json',b64s(k));S.set.synced[it.id]=1;S.set.msync[it.id]=k;saveSet();n++;}
   S.set.tombSent=S.set.tombSent||{};for(const id of Object.keys(S.set.tomb||{})){if(S.set.tombSent[id])continue;await ghPut('mbg/_deleted/'+id+'.json',b64s('1'));S.set.tombSent[id]=1;saveSet();}
   S.set.lastSync=Date.now();saveSet();}
- catch(e){err=1;S.set.syncErr=String(e.message||e);saveSet();}
+ catch(e){err=1;S.set.syncErr=String(e.message||e)+(/^40[34] /.test(String(e.message))?' (تأكد من اسم المستودع username/repo وأن الرمز له صلاحية Contents: write على هذا المستودع)':'');saveSet();}
  _autoRun=false;if(err)toast('تعذّر الرفع التلقائي، سيُعاد لاحقاً');else if(n)toast('رُفعت نسخة أونلاين ('+n+')');if(S.view==='set')render();}
 window.addEventListener('online',()=>autoSync());
 async function ghSync(){const g=GH();if(!g.repo||!g.token){toast('أدخل المستودع والرمز أولاً');return;}
@@ -1081,7 +1081,7 @@ async function stSync(){const g=GH();if(_stRun||!g.repo||!g.token||!navigator.on
   const now=stLocal();const out={rec:now,tomb};const otxt=J(out);
   if(otxt!==rtxt)await ghPut('mbg/_state.json',b64s(otxt));
   const ns={};Object.keys(now).forEach(k=>ns[k]=J(now[k]));S.set.stSnap=ns;S.set.stTomb=tomb;S.set.stSigLast=stSig();saveSet();}
- catch(e){S.set.syncErr='حالة: '+String(e.message||e);saveSet();}
+ catch(e){S.set.syncErr='حالة: '+String(e.message||e)+(/^404 /.test(String(e.message))?' (المستودع غير موجود أو الرمز بلا صلاحية كتابة Contents: write)':'');saveSet();}
  _stRun=false;if(ch){try{scheduleAll();}catch(e){}if(S.view!=='review')render();}return ch;}
 
 /* ---------- two-way sync (pull from GitHub) ---------- */
@@ -1113,8 +1113,8 @@ async function ghPull(quiet){const g=GH();if(_pulling||!g.repo||!g.token||!navig
   unbusy();S.set.lastPull=Date.now();saveSet();}
  catch(e){unbusy();S.set.syncErr='سحب: '+String(e.message||e);saveSet();}
  _pulling=false;if(ch){try{scheduleAll();}catch(e){}toast('تمت مزامنة '+ch+' من الأونلاين');if(S.view!=='review')render();}return ch;}
-async function ghTwoWay(quiet){await ghPull(quiet);await stSync();await runAuto();}
-let _pt=0;const pullSoon=()=>{const g=GH();if(!g.auto||!g.repo||!g.token)return;clearTimeout(_pt);_pt=setTimeout(()=>ghPull(true).then(()=>stSync()).then(()=>runAuto()),2500);};
+async function ghTwoWay(quiet){S.set.syncErr='';await ghPull(quiet);if(!S.set.syncErr)await stSync();await runAuto();}
+let _pt=0;const pullSoon=()=>{const g=GH();if(!g.auto||!g.repo||!g.token)return;clearTimeout(_pt);_pt=setTimeout(()=>ghPull(true).then(()=>S.set.syncErr?0:stSync()).then(()=>runAuto()),2500);};
 setInterval(()=>{if(!document.hidden)pullSoon();},90000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullSoon();});
 window.addEventListener('online',pullSoon);
@@ -1415,7 +1415,7 @@ const acts={
  rvDel(d){S.review.appts.splice(+d.i,1);render();},
  async rvLow(){S.review.org='غير مهم';S.review.kind='doc';await acts.rvSave();},
  ghSync(){ghSync();},
- async ghTwo(){const g=GH();if(!g.repo||!g.token){toast('أدخل المستودع والرمز أولاً');return;}S.set.syncErr='';busy('مزامنة…',.3);const n=await ghPull();const m=await stSync();unbusy();await runAuto();const ls=S.set.lastStat||{};toast(S.set.syncErr?'خطأ: '+S.set.syncErr:((n||m)?'تمت المزامنة':'كل شيء محدّث')+' · أونلاين: '+(ls.remote||0)+' ملف، هنا: '+S.items.length);render();},
+ async ghTwo(){const g=GH();if(!g.repo||!g.token){toast('أدخل المستودع والرمز أولاً');return;}S.set.syncErr='';busy('مزامنة…',.3);const n=await ghPull();const m=S.set.syncErr?0:await stSync();unbusy();await runAuto();const ls=S.set.lastStat||{};toast(S.set.syncErr?'خطأ: '+S.set.syncErr:((n||m)?'تمت المزامنة':'كل شيء محدّث')+' · أونلاين: '+(ls.remote||0)+' ملف، هنا: '+S.items.length);render();},
  rvCancel(){S.review=null;S.view='home';render();setTimeout(nextSiteFile,300);},
  async rvSave(){const R=S.review;const org=clean1(R.org)||'غير مصنّف';
   const it={id:R.id,title:clean1(R.title)||'ورقة',subject:clean1(R.subject||''),org,date:R.date||today(),year:+(R.date||today()).slice(0,4),kind:R.kind,source:R.source,status:R.kind==='invoice'?'due':'',mailLink:R.mailLink||'',text:R.text,mimes:R.mimes,nb:R.blobs.length,appts:R.appts.filter(a=>a.date),account:'',createdAt:Date.now()};
