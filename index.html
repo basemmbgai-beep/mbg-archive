@@ -1036,8 +1036,8 @@ const extOf=m=>m==='application/pdf'?'.pdf':/png/.test(m||'')?'.png':/webp/.test
 function ghBase(it){S.set.gpath=S.set.gpath||{};if(!S.set.gpath[it.id]){S.set.gpath[it.id]='mbg/'+(it.kind==='invoice'?'فواتير':it.year)+'/'+safeN(it.org)+'/'+safeN(it.title)+' ('+it.id.slice(-4)+')';saveSet();}return S.set.gpath[it.id];}
 const ghFile=(it,i)=>ghBase(it)+'/'+safeN(it.title)+((it.nb||1)>1?' - '+(i+1):'')+extOf((it.mimes||[])[i]);
 let _autoT=0,_autoRun=false;
-function autoSync(){const g=GH();if(!g.auto||!g.repo||!g.token)return;clearTimeout(_autoT);_autoT=setTimeout(runAuto,4000);}
-async function runAuto(){if(_autoRun||!navigator.onLine)return;const g=GH();if(!g.auto||!g.repo||!g.token)return;_autoRun=true;
+function autoSync(){const g=GH();if(g.auto===false||!g.repo||!g.token)return;clearTimeout(_autoT);_autoT=setTimeout(runAuto,4000);}
+async function runAuto(){if(_autoRun||!navigator.onLine)return;const g=GH();if(g.auto===false||!g.repo||!g.token)return;_autoRun=true;
  S.set.synced=S.set.synced||{};S.set.msync=S.set.msync||{};let n=0,err=0;
  try{for(const it of S.items){const k=metaKey(it);if(S.set.synced[it.id]&&S.set.msync[it.id]===k)continue;
    if(!S.set.synced[it.id])for(let i=0;i<(it.nb||0);i++){const b=await getBlob(it.id+':'+i);if(b)await ghPut(ghFile(it,i),await b64(b));}
@@ -1061,7 +1061,7 @@ async function ghSync(){const g=GH();if(!g.repo||!g.token){toast('أدخل ال�
 function stLocal(){const m={};(S.set.notes||[]).forEach(x=>m['note:'+x.id]=x);(S.set.tasks||[]).forEach(x=>m['task:'+x.id]=x);(S.meta||[]).filter(x=>x.t==='place'||x.t==='folder').forEach(x=>m[x.t+':'+x.id]=x);return m;}
 const stSig=()=>{const l=stLocal();return Object.keys(l).sort().map(k=>k+JSON.stringify(l[k])).join('|').length+':'+Object.keys(l).length+':'+JSON.stringify(Object.values(l)).length;};
 let _stT=0,_stRun=false;
-function stSoon(){const g=GH();if(!g.auto||!g.repo||!g.token||_stRun)return;if(S.set.stSigLast===stSig())return;clearTimeout(_stT);_stT=setTimeout(()=>stSync().catch(()=>{}),5000);}
+function stSoon(){const g=GH();if(g.auto===false||!g.repo||!g.token||_stRun)return;if(S.set.stSigLast===stSig())return;clearTimeout(_stT);_stT=setTimeout(()=>stSync().catch(()=>{}),5000);}
 async function stSync(){const g=GH();if(_stRun||!g.repo||!g.token||!navigator.onLine)return 0;_stRun=true;let ch=0;
  try{const gr=await ghApi('mbg/_state.json?t='+Date.now());let rem={rec:{},tomb:{}},rtxt='';
   if(gr.ok){const j=await gr.json();rtxt=new TextDecoder().decode(unb64(j.content));try{rem=JSON.parse(rtxt);}catch(e){}rem.rec=rem.rec||{};rem.tomb=rem.tomb||{};}
@@ -1114,8 +1114,8 @@ async function ghPull(quiet){const g=GH();if(_pulling||!g.repo||!g.token||!navig
  catch(e){unbusy();S.set.syncErr='سحب: '+String(e.message||e);saveSet();}
  _pulling=false;if(ch){try{scheduleAll();}catch(e){}toast('تمت مزامنة '+ch+' من الأونلاين');if(S.view!=='review')render();}return ch;}
 async function ghTwoWay(quiet){S.set.syncErr='';await ghPull(quiet);if(!S.set.syncErr)await stSync();await runAuto();}
-let _pt=0;const pullSoon=()=>{const g=GH();if(!g.auto||!g.repo||!g.token)return;clearTimeout(_pt);_pt=setTimeout(()=>ghPull(true).then(()=>S.set.syncErr?0:stSync()).then(()=>runAuto()),2500);};
-setInterval(()=>{if(!document.hidden)pullSoon();},90000);
+let _pt=0;const pullSoon=()=>{const g=GH();if(g.auto===false||!g.repo||!g.token)return;clearTimeout(_pt);_pt=setTimeout(()=>ghPull(true).then(()=>S.set.syncErr?0:stSync()).then(()=>runAuto()),2500);};
+setInterval(()=>{if(!document.hidden)pullSoon();},40000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullSoon();});
 window.addEventListener('online',pullSoon);
 function shareText(t){if(ANDROID&&ANDROID.share){ANDROID.share(t);return;}if(navigator.share){navigator.share({text:t}).catch(()=>{});return;}window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank');}
@@ -1214,7 +1214,7 @@ function vSettings(){
  +'<div class="card"><b>قراءة الأوراق (OCR)</b><label class="l">اللغات</label><select class="in" data-bind="set.lang" data-after="set"><option value="nld+eng" '+(S.set.lang==='nld+eng'?'selected':'')+'>هولندي + إنجليزي (أسرع)</option><option value="nld+eng+ara" '+(S.set.lang==='nld+eng+ara'?'selected':'')+'>هولندي + إنجليزي + عربي (أبطأ)</option></select><div class="s">القراءة تحتاج إنترنت أول مرة لتحميل ملفات اللغة.</div></div>'
  +'<div class="card"><b>خيارات المطور</b><div class="s">تغيير أيقونات وأسماء أزرار الشاشة الرئيسية.</div><div class="rowbtn"><button class="btn sm" data-act="devOpts">🛠 تعديل الأيقونات والأسماء</button></div></div>'
  +'<div class="card"><b>الحسابات (Gmail)</b><div class="s" style="margin-top:6px">ربط الإيميلات وسحب الرسائل الرسمية تلقائياً هو المرحلة الثانية. يحتاج إعداد إذن Google مرة وحدة.</div></div>'
- +'<div class="card"><b>النسخة الأونلاين (GitHub)</b><div class="s">مستودع خاص Private تنشئه أنت. الرمز يُحفظ على جهازك فقط. الرفع فقط، والحذف والتعديل بينتقلوا بين الأجهزة بالمزامنة.</div><input class="in" dir="ltr" data-ghk="repo" placeholder="username/repo" value="'+esc(GH().repo||'')+'"><input class="in" dir="ltr" type="password" data-ghk="token" placeholder="Fine-grained token (Contents: write)" value="'+esc(GH().token||'')+'"><div class="s">'+S.items.filter(i=>!(S.set.synced||{})[i.id]||(S.set.msync||{})[i.id]!==metaKey(i)).length+' ملف لم يُرفع بعد</div><label class="s" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" data-ghauto '+(GH().auto?'checked':'')+'> مزامنة تلقائية بين الأجهزة (رفع وسحب) بعد كل حفظ أو تعديل</label><div class="s">'+(S.set.lastSync?'آخر رفع تلقائي: '+new Date(S.set.lastSync).toLocaleString('ar'):'')+(S.set.syncErr?' · آخر خطأ: '+esc(S.set.syncErr):'')+'</div><div class="rowbtn"><button class="btn pri" data-act="ghSync">ارفع الآن</button><button class="btn" data-act="ghTwo">🔄 مزامنة بالاتجاهين الآن</button></div><div class="s">'+(S.set.lastPull?'آخر سحب: '+new Date(S.set.lastPull).toLocaleString('ar'):'')+'</div></div>'
+ +'<div class="card"><b>النسخة الأونلاين (GitHub)</b><div class="s">مستودع خاص Private تنشئه أنت. الرمز يُحفظ على جهازك فقط. الرفع فقط، والحذف والتعديل بينتقلوا بين الأجهزة بالمزامنة.</div><input class="in" dir="ltr" data-ghk="repo" placeholder="username/repo" value="'+esc(GH().repo||'')+'"><input class="in" dir="ltr" type="password" data-ghk="token" placeholder="Fine-grained token (Contents: write)" value="'+esc(GH().token||'')+'"><div class="s">'+S.items.filter(i=>!(S.set.synced||{})[i.id]||(S.set.msync||{})[i.id]!==metaKey(i)).length+' ملف لم يُرفع بعد</div><label class="s" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" data-ghauto '+(GH().auto!==false?'checked':'')+'> مزامنة تلقائية بين الأجهزة (رفع وسحب) بعد كل حفظ أو تعديل</label><div class="s">'+(S.set.lastSync?'آخر رفع تلقائي: '+new Date(S.set.lastSync).toLocaleString('ar'):'')+(S.set.syncErr?' · آخر خطأ: '+esc(S.set.syncErr):'')+'</div><div class="rowbtn"><button class="btn pri" data-act="ghSync">ارفع الآن</button><button class="btn" data-act="ghTwo">🔄 مزامنة بالاتجاهين الآن</button></div><div class="s">'+(S.set.lastPull?'آخر سحب: '+new Date(S.set.lastPull).toLocaleString('ar'):'')+'</div></div>'
  +'<div class="card"><b>فهرسة النصوص للبحث</b><div class="s">'+S.items.filter(i=>!(i.text||'').trim()).length+' ملف بلا نص مقروء. اضغط لقراءة نصوص الصور وملفات PDF الممسوحة وحفظها للبحث.</div><div class="rowbtn"><button class="btn" data-act="reindex">فهرسة الملفات الآن</button></div></div>'
  +'<div class="card"><b>تسجيل الدخول</b><div class="s">الاسم: MBG. كلمة السر الافتراضية 123456.</div>'
  +'<div style="margin-top:10px"><b class="s">كلمة سر البرنامج (عند فتح البرنامج)</b><div class="rowbtn" style="margin-top:4px"><button class="btn pri" data-act="setPin" data-w="p">تغيير</button>'+(ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button class="btn" data-act="bioToggle" data-w="p">'+(S.set.bio?'☝ إلغاء البصمة':'☝ تفعيل البصمة')+'</button>':'')+'</div></div>'
@@ -1499,9 +1499,9 @@ document.addEventListener('input',e=>{const t=e.target;
 document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.bind&&t.dataset.after&&AFTER[t.dataset.after])AFTER[t.dataset.after](t);
  if(t.dataset.ibind)itemEdit(t.dataset.id,t.dataset.ibind,t.value);
- if(t.hasAttribute('data-ghauto')){S.set.gh=Object.assign({},S.set.gh,{auto:t.checked});saveSet();if(t.checked)runAuto();}
+ if(t.hasAttribute('data-ghauto')){S.set.gh=Object.assign({},S.set.gh,{auto:t.checked});saveSet();if(t.checked){runAuto();pullSoon();}}
  if(t.dataset.apf){S.apf[t.dataset.apf]=t.value;render();}
- if(t.dataset.ghk){S.set.gh=Object.assign({},S.set.gh,{[t.dataset.ghk]:t.value.trim()});saveSet();}
+ if(t.dataset.ghk){S.set.gh=Object.assign({},S.set.gh,{[t.dataset.ghk]:t.value.trim()});saveSet();pullSoon();}
  if(t.dataset.fb){const p=mget(S.favId);if(p){p[t.dataset.fb]=t.value;putMeta(p);if(t.dataset.fb==='phone')render();}}
  if(t.id==='fph'&&t.files[0]){favSavePhoto(S.favPhotoFor,t.files[0]);t.value='';}
  if(t.id==='fi'){processFiles(t.files,'file');t.value='';}});
