@@ -587,7 +587,7 @@ const dayChip=n=>{const c=n<=1?['#d93025','#fff']:n<=7?['#f39c12','#fff']:n<=31?
 const dayLbl=n=>n===0?'اليوم':n===1?'غداً':'بعد '+n+' يوماً';
 function itemRow(it){const nx=(it.appts||[]).filter(a=>a.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0];
  return '<div class="row '+(S.sel===it.id?'on':'')+'" data-act="open" data-id="'+it.id+'"><div class="ico">'+((it.mimes||[])[0]==='application/pdf'?'PDF':'IMG')+'</div><div class="grow"><div class="t" dir="auto">'+(it.lock?'🔒 ':'')+esc(it.title)+'</div><div class="s">'+esc(it.org)+' · '+fd(it.date)+'</div></div><div class="col">'+srcChip(it)+(nx?'<span class="chip am">موعد '+fs(nx.date)+'</span>':'')+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'">'+(it.status==='paid'?'مدفوعة':'مستحقة')+'</span>':'')+'</div></div>';}
-function filt(){const q=norm(S.f.q);return VIS().filter(it=>(S.f.year==null||it.year===S.f.year)&&(!S.f.org||it.org===S.f.org)&&(!S.f.kind||it.kind===S.f.kind)&&(!q||smartScore(it,S.f.q)));}
+function filt(){const q=norm(S.f.q);return VIS().filter(it=>it.org!=='مواعيدي'&&(S.f.year==null||it.year===S.f.year)&&(!S.f.org||it.org===S.f.org)&&(!S.f.kind||it.kind===S.f.kind)&&(!q||smartScore(it,S.f.q)));}
 
 /* ---------- views ---------- */
 /* ---------- smart search ---------- */
@@ -1255,7 +1255,7 @@ function side(){
  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><img src="'+LOGO+'" alt="" style="width:38px;height:38px;border-radius:9px"><b style="font-size:18px">أرشيف الجهات الرسمية</b></div>'
  +'<button class="btn pri" style="width:100%;margin-bottom:8px" data-act="scan">+ مسح ورقة</button><button class="btn" style="width:100%" data-act="pick">إضافة ملف</button>'
  +'<div class="sp"></div><div class="side-i '+(S.view==='home'?'on':'')+'" data-act="nav" data-v="home"><span>الرئيسية</span></div>'
- +'<div class="side-i '+(S.view==='list'&&!S.f.year&&!S.f.org&&!S.f.kind?'on':'')+'" data-act="all"><span>كل الملفات</span><span class="mu">'+VIS().length+'</span></div>'
+ +'<div class="side-i '+(S.view==='list'&&!S.f.year&&!S.f.org&&!S.f.kind?'on':'')+'" data-act="all"><span>كل الملفات</span><span class="mu">'+VIS().filter(i=>i.org!=='مواعيدي').length+'</span></div>'
  +'<div class="side-i" data-act="goFavs"><span>📍 عناوين</span></div><div class="side-i" data-act="goMgmt"><span>📊 إدارة</span></div>'
  +'<div class="side-i '+(S.view==='appts'?'on':'')+'" style="color:var(--am)" data-act="nav" data-v="appts"><span>المواعيد القادمة</span><span>'+upcoming().length+'</span></div>'
  +'<div class="side-i '+(S.view==='inv'?'on':'')+'" data-act="nav" data-v="inv"><span>الفواتير</span><span class="mu">'+VIS().filter(i=>i.kind==='invoice').length+'</span></div>'
