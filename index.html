@@ -580,7 +580,9 @@ const srcChip=it=>{const [l,i]=SRC[it.source]||SRC.other;return '<span class="ch
 const years=()=>{const y=[...new Set(VIS().map(i=>i.year))].sort((a,b)=>b-a);const c=new Date().getFullYear();if(!y.includes(c))y.unshift(c);return y;};
 function upcoming(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date>=today())o.push({a,it});}return o.sort((x,y)=>(x.a.date+x.a.time).localeCompare(y.a.date+y.a.time));}
 function pastAppts(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date<today())o.push({a,it});}return o.sort((x,y)=>y.a.date.localeCompare(x.a.date));}
-const MED_RE=/دكتور|طبيب|طبيبة|مستشفى|عيادة|مركز صحي|صيدلية|اشعة|أشعة|تحليل|dokter|huisarts|arts\b|ziekenhuis|tandarts|gezondheidscentrum|apotheek|fysio|ggz|\bggd\b|kliniek|polikliniek|hospital|clinic|doctor|dentist|physio/i;
+const MED_RE=/دكتور|طبيب|طبيبة|مستشفى|عيادة|مركز صحي|صيدلية|اشعة|أشعة|تحليل|dokter|huisarts|arts\b|ziekenhuis|tandarts|gezondheidscentrum|apotheek|fysio|ggz|\bggd\b|kliniek|polikliniek|hospital|clinic|doctor|dentist|physio|إبرة|ابرة|إبر |حقنة|لقاح|تطعيم|تلقيح|\bprik|injectie|vaccin|spuit|bloedprik|vaccination|injection/i;
+const NEEDLE_RE=/إبرة|ابرة|إبر |حقنة|لقاح|تطعيم|تلقيح|\bprik|injectie|vaccin|spuit|bloedprik|vaccination|injection/i;
+const defPlace=(t,p)=>p||(NEEDLE_RE.test(t||'')?'Route 18':p);
 const isMed=a=>MED_RE.test([a.title,a.place,a.dept].join(' '));
 const medSt=a=>isMed(a)?'font-weight:800;text-decoration:underline;':'';
 const dayChip=n=>{const c=n<=1?['#d93025','#fff']:n<=7?['#f39c12','#fff']:n<=31?['#1a73e8','#fff']:null;return '<span class="chip am"'+(c?' style="background:'+c[0]+';color:'+c[1]+';font-weight:700"':'')+'>'+dayLbl(n)+'</span>';};
@@ -724,7 +726,7 @@ function apptForm(v,edit,hasFile){return new Promise(res=>{const m=$('#modal');m
   if(k==='x'){m.hidden=true;res(null);return;}
   if(k==='del'){m.hidden=true;res({del:true});return;}
   if(k==='open'){m.hidden=true;res({open:true});return;}
-  const r={typed:typed,title:$('#af_t').value.trim(),place:$('#af_p').value.trim(),dept:$('#af_x').value.trim(),date:$('#af_d').value,time:$('#af_h').value,cat:$('#af_c').value,note:$('#af_n').value.trim()};
+  const r={typed:typed,title:$('#af_t').value.trim(),place:defPlace($('#af_t').value,$('#af_p').value.trim()),dept:$('#af_x').value.trim(),date:$('#af_d').value,time:$('#af_h').value,cat:$('#af_c').value,note:$('#af_n').value.trim()};
   if(!r.title||!r.date){toast('اكتب اسم الموعد والتاريخ');return;}m.hidden=true;res(r);};});}
 
 /* ---------- عناوين خاصة (مع بحث ذكي + أقرب موقف) ---------- */
@@ -1152,7 +1154,7 @@ function apptsFromText(text,srcLabel){const t0=ad(text||'');const res=[];const s
  return res;}
 function nkey(c){return c.date+'|'+(c.time||'')+'|'+nzs(c.title).slice(0,10);}
 function existingKeys(){const k=new Set(),d=new Set();for(const it of S.items)for(const a of it.appts||[]){k.add(nkey(a));d.add(a.date+'|'+(a.time||''));}return{k,d};}
-async function addApptFromCand(r){const it={id:uid(),title:r.title,subject:'',org:'مواعيدي',kind:'doc',source:'other',date:r.date,year:+r.date.slice(0,4),text:r.title+' '+(r.place||'')+' '+(r.note||''),nb:0,mimes:[],createdAt:Date.now(),appts:[{id:uid(),date:r.date,time:r.time||'',title:r.title,cat:r.cat||guessCat(r.title+' '+(r.note||'')),place:r.place||'',dept:r.dept||'',note:r.note||''}]};
+async function addApptFromCand(r){r.place=defPlace(r.title,r.place);const it={id:uid(),title:r.title,subject:'',org:'مواعيدي',kind:'doc',source:'other',date:r.date,year:+r.date.slice(0,4),text:r.title+' '+(r.place||'')+' '+(r.note||''),nb:0,mimes:[],createdAt:Date.now(),appts:[{id:uid(),date:r.date,time:r.time||'',title:r.title,cat:r.cat||guessCat(r.title+' '+(r.note||'')),place:r.place||'',dept:r.dept||'',note:r.note||''}]};
  S.items.push(it);sortItems();await putItem(it);scheduleItem(it);}
 async function handleCands(cands,srcName){S.set.scanned=S.set.scanned||{};const ex=existingKeys();let added=0,asked=0,skipped=0;const doubts=[];
  let fixedCat=0;const chg=new Set();
