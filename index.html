@@ -140,7 +140,7 @@ const clean1=s=>String(s||'').replace(/[\t\r\n]+/g,' ').trim();
 /* ---------- settings / state ---------- */
 const S={items:[],set:Object.assign({rt:'08:00',lang:'nld+eng'},JSON.parse(localStorage.getItem('mbg_set')||'{}')),
   view:'home',f:{year:null,org:null,kind:null,q:''},sel:null,review:null,openCo:null,openYears:{}};
-const saveSet=()=>localStorage.setItem('mbg_set',JSON.stringify(S.set));
+const saveSet=()=>{localStorage.setItem('mbg_set',JSON.stringify(S.set));try{stSoon();}catch(e){}};
 
 /* ---------- storage ---------- */
 let db;
@@ -155,8 +155,8 @@ const putBlob=(k,b)=>idb('blobs','readwrite',s=>s.put(b,k));
 const getBlob=k=>idb('blobs','readonly',s=>s.get(k));
 const delBlob=k=>idb('blobs','readwrite',s=>s.delete(k));
 async function loadAll(){S.items=await idb('items','readonly',s=>s.getAll())||[];sortItems();S.meta=await idb('meta','readonly',s=>s.getAll())||[];}
-const putMeta=o=>idb('meta','readwrite',s=>s.put(o));
-const delMeta=id=>idb('meta','readwrite',s=>s.delete(id));
+const putMeta=o=>idb('meta','readwrite',s=>s.put(o)).then(r=>{try{stSoon();}catch(e){}return r;});
+const delMeta=id=>idb('meta','readwrite',s=>s.delete(id)).then(r=>{try{stSoon();}catch(e){}return r;});
 const sortItems=()=>S.items.sort((a,b)=>(b.date||'').localeCompare(a.date||'')||b.createdAt-a.createdAt);
 
 /* ---------- analysis ---------- */
@@ -1056,6 +1056,34 @@ async function ghSync(){const g=GH();if(!g.repo||!g.token){toast('أدخل ال�
   unbusy();toast('تم رفع '+todo.length+' ملف (لا يُحذف شيء أونلاين أبداً)');}
  catch(e){unbusy();toast('تعذّر الرفع: '+e.message);}render();}
 
+
+/* ---------- sync notes, tasks, addresses, address folders ---------- */
+function stLocal(){const m={};(S.set.notes||[]).forEach(x=>m['note:'+x.id]=x);(S.set.tasks||[]).forEach(x=>m['task:'+x.id]=x);(S.meta||[]).filter(x=>x.t==='place'||x.t==='folder').forEach(x=>m[x.t+':'+x.id]=x);return m;}
+const stSig=()=>{const l=stLocal();return Object.keys(l).sort().map(k=>k+JSON.stringify(l[k])).join('|').length+':'+Object.keys(l).length+':'+JSON.stringify(Object.values(l)).length;};
+let _stT=0,_stRun=false;
+function stSoon(){const g=GH();if(!g.auto||!g.repo||!g.token||_stRun)return;if(S.set.stSigLast===stSig())return;clearTimeout(_stT);_stT=setTimeout(()=>stSync().catch(()=>{}),5000);}
+async function stSync(){const g=GH();if(_stRun||!g.repo||!g.token||!navigator.onLine)return 0;_stRun=true;let ch=0;
+ try{const gr=await ghApi('mbg/_state.json?t='+Date.now());let rem={rec:{},tomb:{}},rtxt='';
+  if(gr.ok){const j=await gr.json();rtxt=new TextDecoder().decode(unb64(j.content));try{rem=JSON.parse(rtxt);}catch(e){}rem.rec=rem.rec||{};rem.tomb=rem.tomb||{};}
+  else if(gr.status!==404)throw new Error('state '+gr.status);
+  const local=stLocal();const snap=S.set.stSnap||{};const tomb=Object.assign({},S.set.stTomb||{},rem.tomb);const J=JSON.stringify;
+  const keys=new Set([...Object.keys(local),...Object.keys(rem.rec),...Object.keys(snap)]);
+  const setLocal=async(key,obj)=>{const [kind,...rest]=key.split(':');const id=rest.join(':');
+   if(kind==='note'||kind==='task'){const arr=kind==='note'?(S.set.notes=S.set.notes||[]):(S.set.tasks=S.set.tasks||[]);const i=arr.findIndex(x=>x.id===id);if(obj){if(i<0)arr.push(obj);else arr[i]=obj;}else if(i>=0)arr.splice(i,1);}
+   else{const i=S.meta.findIndex(x=>x.id===id);if(obj){await idb('meta','readwrite',st=>st.put(obj));if(i<0)S.meta.push(obj);else S.meta[i]=obj;}else if(i>=0){await idb('meta','readwrite',st=>st.delete(id));S.meta.splice(i,1);}}ch++;};
+  for(const key of keys){const l=local[key],r=rem.rec[key];
+   if(tomb[key]){if(l){if(snap[key]===J(l)){await setLocal(key,null);}else{delete tomb[key];}}continue;}
+   if(l&&!r){continue;}
+   if(!l&&r){if(snap[key]){tomb[key]=Date.now();}else await setLocal(key,r);continue;}
+   if(l&&r&&J(l)!==J(r)&&snap[key]===J(l))await setLocal(key,r);
+   if(!l&&!r&&snap[key])delete snap[key];}
+  for(const k of Object.keys(snap))if(!stLocal()[k]&&!tomb[k]&&!rem.rec[k])tomb[k]=tomb[k]||Date.now();
+  const now=stLocal();const out={rec:now,tomb};const otxt=J(out);
+  if(otxt!==rtxt)await ghPut('mbg/_state.json',b64s(otxt));
+  const ns={};Object.keys(now).forEach(k=>ns[k]=J(now[k]));S.set.stSnap=ns;S.set.stTomb=tomb;S.set.stSigLast=stSig();saveSet();}
+ catch(e){S.set.syncErr='حالة: '+String(e.message||e);saveSet();}
+ _stRun=false;if(ch){try{scheduleAll();}catch(e){}if(S.view!=='review')render();}return ch;}
+
 /* ---------- two-way sync (pull from GitHub) ---------- */
 async function ghRaw(url){const g=GH();return fetch(url,{headers:{Authorization:'Bearer '+g.token,Accept:'application/vnd.github+json'}});}
 const unb64=t=>{const bin=atob(String(t).replace(/\s/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;};
@@ -1082,8 +1110,8 @@ async function ghPull(quiet){const g=GH();if(_pulling||!g.repo||!g.token||!navig
   unbusy();S.set.lastPull=Date.now();saveSet();}
  catch(e){unbusy();S.set.syncErr='سحب: '+String(e.message||e);saveSet();}
  _pulling=false;if(ch){try{scheduleAll();}catch(e){}toast('تمت مزامنة '+ch+' من الأونلاين');if(S.view!=='review')render();}return ch;}
-async function ghTwoWay(quiet){await ghPull(quiet);await runAuto();}
-let _pt=0;const pullSoon=()=>{const g=GH();if(!g.auto||!g.repo||!g.token)return;clearTimeout(_pt);_pt=setTimeout(()=>ghPull(true).then(()=>runAuto()),2500);};
+async function ghTwoWay(quiet){await ghPull(quiet);await stSync();await runAuto();}
+let _pt=0;const pullSoon=()=>{const g=GH();if(!g.auto||!g.repo||!g.token)return;clearTimeout(_pt);_pt=setTimeout(()=>ghPull(true).then(()=>stSync()).then(()=>runAuto()),2500);};
 setInterval(()=>{if(!document.hidden)pullSoon();},90000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullSoon();});
 window.addEventListener('online',pullSoon);
@@ -1384,7 +1412,7 @@ const acts={
  rvDel(d){S.review.appts.splice(+d.i,1);render();},
  async rvLow(){S.review.org='غير مهم';S.review.kind='doc';await acts.rvSave();},
  ghSync(){ghSync();},
- async ghTwo(){const g=GH();if(!g.repo||!g.token){toast('أدخل المستودع والرمز أولاً');return;}busy('مزامنة…',.3);const n=await ghPull();unbusy();await runAuto();toast(n?'تمت المزامنة':'كل شيء محدّث');render();},
+ async ghTwo(){const g=GH();if(!g.repo||!g.token){toast('أدخل المستودع والرمز أولاً');return;}S.set.syncErr='';busy('مزامنة…',.3);const n=await ghPull();const m=await stSync();unbusy();await runAuto();toast(S.set.syncErr?'خطأ: '+S.set.syncErr:(n||m)?'تمت المزامنة':'كل شيء محدّث');render();},
  rvCancel(){S.review=null;S.view='home';render();setTimeout(nextSiteFile,300);},
  async rvSave(){const R=S.review;const org=clean1(R.org)||'غير مصنّف';
   const it={id:R.id,title:clean1(R.title)||'ورقة',subject:clean1(R.subject||''),org,date:R.date||today(),year:+(R.date||today()).slice(0,4),kind:R.kind,source:R.source,status:R.kind==='invoice'?'due':'',mailLink:R.mailLink||'',text:R.text,mimes:R.mimes,nb:R.blobs.length,appts:R.appts.filter(a=>a.date),account:'',createdAt:Date.now()};
