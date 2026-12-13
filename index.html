@@ -1091,12 +1091,14 @@ async function ghBlobBytes(sha){const r=await ghRaw('https://api.github.com/repo
 let _pulling=false;
 async function ghPull(quiet){const g=GH();if(_pulling||!g.repo||!g.token||!navigator.onLine)return 0;_pulling=true;let ch=0;
  try{S.set.rsha=S.set.rsha||{};S.set.synced=S.set.synced||{};S.set.msync=S.set.msync||{};S.set.gpath=S.set.gpath||{};S.set.tomb=S.set.tomb||{};
-  const r=await ghRaw('https://api.github.com/repos/'+g.repo+'/git/trees/HEAD?recursive=1&t='+Date.now());
-  if(r.status===404||r.status===409){_pulling=false;return 0;}if(!r.ok)throw new Error('tree '+r.status);
+  const rr0=await ghRaw('https://api.github.com/repos/'+g.repo);if(rr0.status===401)throw new Error('الرمز غير صحيح أو منتهي');if(rr0.status===404)throw new Error('المستودع غير موجود أو الرمز بلا صلاحية عليه (تأكد من الاسم username/repo)');if(!rr0.ok)throw new Error('repo '+rr0.status);
+  const br=(await rr0.json()).default_branch||'main';
+  const r=await ghRaw('https://api.github.com/repos/'+g.repo+'/git/trees/'+encodeURIComponent(br)+'?recursive=1&t='+Date.now());
+  if(r.status===409||r.status===404){S.set.lastStat={remote:0,local:S.items.length};throw new Error('المستودع فاضي، ارفع من الجهاز الأول أولاً');}if(!r.ok)throw new Error('tree '+r.status);
   const tree=(await r.json()).tree||[];const files=tree.filter(x=>x.type==='blob'&&x.path.startsWith('mbg/'));
   const dead=new Set(files.filter(x=>/^mbg\/_deleted\/[^\/]+\.json$/.test(x.path)).map(x=>x.path.split('/').pop().slice(0,-5)));
   for(const id of dead){const L=S.items.find(i=>i.id===id);if(L&&!(S.set.tomb[id])){for(let i=0;i<(L.nb||1);i++)await delBlob(L.id+':'+i);await idb('items','readwrite',st=>st.delete(id));S.items=S.items.filter(i=>i.id!==id);ch++;}S.set.tomb[id]=S.set.tomb[id]||Date.now();S.set.tombSent=S.set.tombSent||{};S.set.tombSent[id]=1;}
-  const metas=files.filter(x=>/\/معلومات\.json$/.test(x.path)&&!x.path.startsWith('mbg/_deleted/'));let k=0;
+  const metas=files.filter(x=>/\/معلومات\.json$/.test(x.path)&&!x.path.startsWith('mbg/_deleted/'));let k=0,perr='';S.set.lastStat={remote:metas.length,local:S.items.length};
   for(const m of metas){const dir=m.path.slice(0,-'/معلومات.json'.length);
    try{const rs=await (async()=>{const rr=await ghBlobBytes(m.sha);return JSON.parse(new TextDecoder().decode(rr));})();const id=rs.id;if(!id||dead.has(id)||S.set.tomb[id])continue;
     if(S.set.rsha[id]===m.sha)continue;
@@ -1106,7 +1108,8 @@ async function ghPull(quiet){const g=GH();if(_pulling||!g.repo||!g.token||!navig
     if(!L){busy('مزامنة من الأونلاين… '+(++k),.5);await getFiles();await idb('items','readwrite',st=>st.put(rs));S.items.push(rs);S.set.gpath[id]=dir;S.set.synced[id]=1;S.set.msync[id]=rk;ch++;}
     else if(metaKey(L)===rk){S.set.msync[id]=rk;S.set.synced[id]=1;S.set.gpath[id]=S.set.gpath[id]||dir;}
     else if(S.set.msync[id]===metaKey(L)){ if((L.nb||0)!==(rs.nb||0)||JSON.stringify(L.mimes)!==JSON.stringify(rs.mimes))await getFiles();await idb('items','readwrite',st=>st.put(rs));Object.keys(L).forEach(x=>delete L[x]);Object.assign(L,rs);S.set.msync[id]=rk;ch++;}
-    S.set.rsha[id]=m.sha;saveSet();}catch(e){if(!quiet)console.warn('pull',m.path,e);}}
+    S.set.rsha[id]=m.sha;saveSet();}catch(e){perr=perr||(m.path.split('/').slice(-2,-1)[0]+': '+(e.message||e));}}
+  if(perr)S.set.syncErr='سحب ملف: '+perr;
   unbusy();S.set.lastPull=Date.now();saveSet();}
  catch(e){unbusy();S.set.syncErr='سحب: '+String(e.message||e);saveSet();}
  _pulling=false;if(ch){try{scheduleAll();}catch(e){}toast('تمت مزامنة '+ch+' من الأونلاين');if(S.view!=='review')render();}return ch;}
@@ -1412,7 +1415,7 @@ const acts={
  rvDel(d){S.review.appts.splice(+d.i,1);render();},
  async rvLow(){S.review.org='غير مهم';S.review.kind='doc';await acts.rvSave();},
  ghSync(){ghSync();},
- async ghTwo(){const g=GH();if(!g.repo||!g.token){toast('أدخل المستودع والرمز أولاً');return;}S.set.syncErr='';busy('مزامنة…',.3);const n=await ghPull();const m=await stSync();unbusy();await runAuto();toast(S.set.syncErr?'خطأ: '+S.set.syncErr:(n||m)?'تمت المزامنة':'كل شيء محدّث');render();},
+ async ghTwo(){const g=GH();if(!g.repo||!g.token){toast('أدخل المستودع والرمز أولاً');return;}S.set.syncErr='';busy('مزامنة…',.3);const n=await ghPull();const m=await stSync();unbusy();await runAuto();const ls=S.set.lastStat||{};toast(S.set.syncErr?'خطأ: '+S.set.syncErr:((n||m)?'تمت المزامنة':'كل شيء محدّث')+' · أونلاين: '+(ls.remote||0)+' ملف، هنا: '+S.items.length);render();},
  rvCancel(){S.review=null;S.view='home';render();setTimeout(nextSiteFile,300);},
  async rvSave(){const R=S.review;const org=clean1(R.org)||'غير مصنّف';
   const it={id:R.id,title:clean1(R.title)||'ورقة',subject:clean1(R.subject||''),org,date:R.date||today(),year:+(R.date||today()).slice(0,4),kind:R.kind,source:R.source,status:R.kind==='invoice'?'due':'',mailLink:R.mailLink||'',text:R.text,mimes:R.mimes,nb:R.blobs.length,appts:R.appts.filter(a=>a.date),account:'',createdAt:Date.now()};
