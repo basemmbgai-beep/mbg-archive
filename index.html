@@ -466,9 +466,68 @@ async function processFiles(files,source,ocrCs){
   if(it){try{for(let k=0;k<blobs.length;k++){await putBlob(it.id+':'+((it.nb||1)+k),blobs[k]);}
    it.mimes=(it.mimes||[]).concat(mimes);it.nb=(it.nb||1)+blobs.length;it.text=((it.text||'')+'\n'+text).trim();it.trans='';await putItem(it);
    S.sel=it.id;render();toast('تمت الإضافة للملف ('+blobs.length+')');}catch(e){toast('تعذّرت الإضافة: '+e.message);}return;}}
+ {const dp=findDup(text,files.length===1?await fileSha(files[0]):'');if(dp&&!confirm('هذا الملف موجود من قبل في الأرشيف: «'+dp.title+'» ('+dp.org+'). حفظه مرة ثانية؟'))return;}
  const a=analyze(text,files[0].name);
  S.review={id:uid(),blobs,mimes,text:text.trim(),title:a.name,subject:a.title,org:a.org,date:a.date,kind:a.kind,source:a.source||source,mailLink:'',appts:a.appts};
  S.view='review';S.sel=null;render();if(warn)toast(warn);}
+
+/* ---------- bulk drop / multi-file: auto name, icon, text, translation -> "جديد للمراجعة" ---------- */
+const ICONS=['📄','🏛️','🛡️','🏢','🧾','🩺','💉','💼','🏠','🚗','🎓','👶','💶','📮','⚖️','✈️'];
+function autoIcon(org,kind,text,title){const t=(org+' '+(text||'')+' '+(title||'')).toLowerCase();
+ if(kind==='invoice')return '🧾';
+ if(/belastingdienst|toeslagen|huurtoeslag|\bkvk\b|kiwa/.test(t))return '💶';
+ if(/uwv|werk\.nl|sollicitatie|werkloos|\bww\b/.test(t))return '💼';
+ if(/verzekering|zilveren kruis|\bvgz\b|menzis|fbto|\bcz\b|achmea|onvz|polis/.test(t))return '🛡️';
+ if(/gemeente|rijksoverheid|\bind\b|\bsvb\b|\bcak\b|cjib|\brdw\b|kadaster/.test(t))return '🏛️';
+ if(/duo|school|onderwijs/.test(t))return '🎓';
+ if(/ymere|woningnet|huur|hypotheek/.test(t))return '🏠';
+ if(/rdw|kenteken|auto|apk|anwb/.test(t))return '🚗';
+ return '📄';}
+/* duplicate detection: by CONTENT (inside text, or file bytes), never by file name */
+const dnorm=t=>(t||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+function shingles(n){const w=n.split(' ');const o=new Set();for(let i=0;i+3<=w.length;i++)o.add(w[i]+' '+w[i+1]+' '+w[i+2]);return o;}
+async function fileSha(f){try{const b=await crypto.subtle.digest('SHA-256',await f.arrayBuffer());return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('');}catch(e){return '';}}
+function findDup(text,sha){const n=dnorm(text);const sn=n.length>=80?shingles(n):null;
+ for(const it of S.items){
+  if(sha&&it.sha&&it.sha===sha)return it;
+  const m=dnorm(it.text);if(!sn||m.length<80)continue;
+  if(m===n)return it;
+  const lo=Math.min(m.length,n.length),hi=Math.max(m.length,n.length);if(lo/hi<0.6)continue;
+  if(lo>=200&&(m.includes(n)||n.includes(m))&&lo/hi>=0.85)return it;
+  const sm=shingles(m);let c=0;for(const x of sn)if(sm.has(x))c++;const u=sn.size+sm.size-c;if(u&&c/u>=0.97)return it;}
+ return null;}
+const isImgF=f=>(f.type||'').startsWith('image/');
+const isPdfF=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
+async function bulkAdd(files,source){
+ files=[...files].filter(f=>isPdfF(f)||isImgF(f));if(!files.length){toast('نوع الملف غير مدعوم');return;}
+ let ok=0,tr=0,fail=0;const n=files.length;const dups=[];
+ try{
+  for(let i=0;i<n;i++){const f=files[i];const lbl='ملف '+(i+1)+' من '+n+' · ';
+   try{
+    busy(lbl+'قراءة النص…',i/n);let text='';
+    try{if(isPdfF(f))text=await pdfText(await f.arrayBuffer(),f.name);else text=await ocrCanvases([await prep(f)],'قراءة الورقة…');}catch(e){}
+    const sha=await fileSha(f);const dp=findDup(text,sha);if(dp){dups.push(dp.title);continue;}
+    const a=analyze(text,f.name);{const h=analyze(text.slice(0,700),f.name);if(h.org&&h.org!=='غير مصنّف'&&h.org!==a.org){if(a.name)a.name=a.name.split(a.org).join(h.org);a.org=h.org;}}
+    const id=uid();
+    const it={id,title:a.name,subject:a.title,org:clean1(a.org)||'غير مصنّف',date:a.date,year:+a.date.slice(0,4),kind:a.kind,source:a.source||source||'file',status:a.kind==='invoice'?'due':'',mailLink:'',text:text.trim(),mimes:[isPdfF(f)?'application/pdf':f.type],nb:1,appts:(a.appts||[]).filter(x=>x.date),account:'',createdAt:Date.now()+i,rv:1,sha};
+    it.ic=autoIcon(it.org,it.kind,'',it.title);if(it.ic==='📄')it.ic=autoIcon(it.org,it.kind,it.text,it.title);
+    try{it.what=explainDoc(it.text,it.org,it.kind,it.date,it.appts);}catch(e){}
+    await putBlob(id+':0',f);
+    if(it.text){try{busy(lbl+'الترجمة للعربية…',i/n);it.trans=await trTranslate(it.text,p=>busy(lbl+'الترجمة للعربية…',(i+p)/n));tr++;}catch(e){}}
+    await putItem(it);S.items.push(it);scheduleItem(it);ok++;
+   }catch(e){fail++;}
+  }
+ }finally{unbusy();}
+ sortItems();S.review=null;S.sel=null;S.view='home';render();
+ toast((ok?'أُضيف '+ok+' ملف للمراجعة':'ما أُضيف شي')+(tr<ok?' · ترجمة '+tr+' فقط (تحتاج إنترنت)':' مع الترجمة')+(fail?' · فشل '+fail:'')+(dups.length?' · تخطّيت '+dups.length+' مكرّر (موجود من قبل: '+dups.slice(0,2).join('، ')+')':''));}
+function setupDrop(){let dep=0;const ov=document.createElement('div');ov.id='dropov';ov.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:rgba(15,110,110,.88);color:#fff;align-items:center;justify-content:center;font-size:24px;font-weight:700;text-align:center;padding:20px';
+ ov.innerHTML='<div>أفلت الملفات هنا<div style="font-size:15px;font-weight:400;margin-top:8px">PDF أو صور — بتنضاف تلقائياً مع الاسم والأيقونة والترجمة</div></div>';document.body.appendChild(ov);
+ const has=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files');
+ window.addEventListener('dragenter',e=>{if(!has(e))return;e.preventDefault();dep++;ov.style.display='flex';});
+ window.addEventListener('dragover',e=>{if(!has(e))return;e.preventDefault();});
+ window.addEventListener('dragleave',e=>{if(!has(e))return;dep=Math.max(0,dep-1);if(!dep)ov.style.display='none';});
+ window.addEventListener('drop',e=>{if(!has(e))return;e.preventDefault();dep=0;ov.style.display='none';const lk=document.getElementById('lockscr');if(lk&&!lk.hidden)return;
+  const fl=[...e.dataTransfer.files];if(fl.length)bulkAdd(fl,'file');});}
 
 /* ---------- document scanner: edge detect, flatten, enhance, PDF ---------- */
 function detectQuad(src){
@@ -588,8 +647,9 @@ const medSt=a=>isMed(a)?'font-weight:800;text-decoration:underline;':'';
 const dayChip=n=>{const c=n<=1?['#d93025','#fff']:n<=7?['#f39c12','#fff']:n<=31?['#1a73e8','#fff']:null;return '<span class="chip am"'+(c?' style="background:'+c[0]+';color:'+c[1]+';font-weight:700"':'')+'>'+dayLbl(n)+'</span>';};
 const dayLbl=n=>n===0?'اليوم':n===1?'غداً':'بعد '+n+' يوماً';
 function itemRow(it){const nx=(it.appts||[]).filter(a=>a.date>=today()).sort((a,b)=>a.date.localeCompare(b.date))[0];
- return '<div class="row '+(S.sel===it.id?'on':'')+'" data-act="open" data-id="'+it.id+'"><div class="ico">'+((it.mimes||[])[0]==='application/pdf'?'PDF':'IMG')+'</div><div class="grow"><div class="t" dir="auto">'+(it.lock?'🔒 ':'')+esc(it.title)+'</div><div class="s">'+esc(it.org)+' · '+fd(it.date)+'</div></div><div class="col">'+srcChip(it)+(nx?'<span class="chip am">موعد '+fs(nx.date)+'</span>':'')+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'">'+(it.status==='paid'?'مدفوعة':'مستحقة')+'</span>':'')+'</div></div>';}
-function filt(){const q=norm(S.f.q);return VIS().filter(it=>it.org!=='مواعيدي'&&(S.f.year==null||it.year===S.f.year)&&(!S.f.org||it.org===S.f.org)&&(!S.f.kind||it.kind===S.f.kind)&&(!q||smartScore(it,S.f.q)));}
+ return '<div class="row '+(S.sel===it.id?'on':'')+'" data-act="open" data-id="'+it.id+'"><div class="ico" style="'+(it.ic?'font-size:22px':'')+'">'+(it.ic||((it.mimes||[])[0]==='application/pdf'?'PDF':'IMG'))+'</div><div class="grow"><div class="t" dir="auto">'+(it.lock?'🔒 ':'')+esc(it.title)+'</div><div class="s">'+esc(it.org)+' · '+fd(it.date)+'</div></div><div class="col">'+(it.rv?'<span class="chip am">جديد</span>':'')+srcChip(it)+(nx?'<span class="chip am">موعد '+fs(nx.date)+'</span>':'')+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'">'+(it.status==='paid'?'مدفوعة':'مستحقة')+'</span>':'')+'</div></div>';}
+const isApptIt=it=>/مواعيد/.test(it.org||'')||(!(it.nb>0)&&(it.appts||[]).length>0&&!(it.mimes||[]).length);
+function filt(){const q=norm(S.f.q);return VIS().filter(it=>!isApptIt(it)&&(S.f.year==null||it.year===S.f.year)&&(!S.f.org||it.org===S.f.org)&&(!S.f.kind||it.kind===S.f.kind)&&(!q||smartScore(it,S.f.q)));}
 
 /* ---------- views ---------- */
 /* ---------- smart search ---------- */
@@ -629,15 +689,16 @@ const gsBox=()=>'<div class="gsw"><div class="search"><svg width="20" height="20
 const searchBox=()=>'<div class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5F6B72" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><input id="q" data-search placeholder="ابحث بالعربي أو الهولندي… مثال: toeslag، ضريبة" value="'+esc(S.f.q)+'"></div>';
 function vHome(){
  const yr=S.f.year||years()[0];const nx=upcoming()[0];
- const docs=VIS().filter(i=>i.year===yr&&i.kind==='doc'&&i.org!=='مواعيدي');const g={};docs.forEach(i=>g[i.org]=(g[i.org]||0)+1);
+ const docs=VIS().filter(i=>i.year===yr&&i.kind==='doc'&&!isApptIt(i));const g={};docs.forEach(i=>g[i.org]=(g[i.org]||0)+1);
  const inv=VIS().filter(i=>i.kind==='invoice');const cos=new Set(inv.map(i=>i.org)).size;
  let h='<h1>الأرشيف</h1>'+gsBox();
  if(false&&nx){const n=daysTo(nx.a.date);h+='<div class="alert"><b>موعد قريب: '+fs(nx.a.date)+(nx.a.time?' · '+nx.a.time:'')+' ('+dayLbl(n)+')</b>'+esc(nx.a.title)+' – <span dir="ltr">'+esc(nx.it.org)+'</span></div>';}
  h+='<div class="chips">'+years().map(y=>'<span class="pill '+(y===yr?'on':'')+'" data-act="year" data-y="'+y+'">'+y+'</span>').join('')+'</div>';
  if(!VIS().length)h+='<div class="empty"><p><b>الأرشيف فاضي</b></p><p>صوّر أول ورقة أو أضف ملف PDF، والبرنامج بيقرأها وبيصنّفها وبيكتشف المواعيد.</p><div class="rowbtn"><button class="btn pri" data-act="scan">مسح ورقة</button><button class="btn" data-act="pick">إضافة ملف</button></div></div>';
  else{
+  const nw=VIS().filter(i=>i.rv);if(nw.length)h+='<div class="card" style="border-color:var(--ac)"><b>ملفات جديدة للمراجعة ('+nw.length+')</b><div class="s">الاسم والأيقونة والترجمة انحطّوا تلقائياً — افتح الملف وعدّل إذا بدك، وبعدين «تمت المراجعة».</div>'+nw.sort((a,b)=>b.createdAt-a.createdAt).map(itemRow).join('')+'<div class="rowbtn"><button class="btn sm" data-act="rvAll">✓ تمت مراجعة الكل</button></div></div>';
   h+='<h2>الجهات في '+yr+'</h2><div class="grid2">'+(Object.keys(g).sort().map(o=>'<div class="org" data-act="org" data-o="'+esc(o)+'" data-y="'+yr+'"><b>'+esc(o)+'</b><span class="s">'+g[o]+' ملف</span></div>').join('')||'<div class="s">لا ملفات في هذه السنة</div>')+'</div>';
-  h+='<h2>آخر ما أُضيف</h2>'+VIS().filter(i=>i.org!=='مواعيدي').sort((a,b)=>b.createdAt-a.createdAt).slice(0,5).map(itemRow).join('');
+  h+='<h2>آخر ما أُضيف</h2>'+VIS().filter(i=>!isApptIt(i)).sort((a,b)=>b.createdAt-a.createdAt).slice(0,5).map(itemRow).join('');
   h+='<div class="row" style="background:var(--acb);border-color:#BFD8D5" data-act="nav" data-v="inv"><div class="grow"><b style="color:var(--ac2)">الفواتير</b></div><span class="s" style="color:var(--ac2)">'+inv.length+' فاتورة · '+cos+' شركات</span></div>';}
  return h;}
 function vList(){
@@ -1240,6 +1301,8 @@ function vDetail(it){
  if(!it)return '<div class="empty">اختر ملفاً من القائمة</div>';
  const id=it.id,mail=it.mailLink;
  return '<div class="s">الأرشيف ‹ '+(it.kind==='invoice'?'فواتير':it.year)+' ‹ <span dir="ltr">'+esc(it.org)+'</span></div>'
+ +(it.rv?'<div class="alert" style="background:var(--acb);color:var(--ac2)">ملف جديد للمراجعة <button class="btn sm" data-act="rvOk" data-id="'+id+'">✓ تمت المراجعة</button></div>':'')
+ +'<label class="l">الأيقونة</label><input class="in" style="width:90px;font-size:20px;text-align:center" list="icons" data-ibind="ic" data-id="'+id+'" value="'+esc(it.ic||'')+'"><datalist id="icons">'+ICONS.map(x=>'<option value="'+x+'">').join('')+'</datalist>'
  +'<label class="l">اسم الملف</label><div style="display:flex;gap:6px"><input class="in" style="margin:0 0 8px" dir="auto" data-ibind="title" data-id="'+id+'" value="'+esc(it.title)+'"><button class="btn sm" style="margin-top:4px" data-act="sugg" data-id="'+id+'">اقترح اسماً</button></div>'+(it.subject?'<div class="s" style="margin-bottom:6px">عنوان الرسالة الأصلي: <span dir="auto">'+esc(it.subject)+'</span></div>':'')
  +'<div class="grid2"><div><label class="l">الجهة / الشركة (اكتب اسماً جديداً لإنشاء مجلد جديد أو اختر موجوداً)</label><input class="in" dir="auto" list="orgs" data-ibind="org" data-id="'+id+'" value="'+esc(it.org)+'"><datalist id="orgs">'+[...new Set(VIS().map(x=>x.org))].map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist></div><div><label class="l">التاريخ</label><input class="in" type="date" data-ibind="date" data-id="'+id+'" value="'+esc(it.date)+'"></div></div>'
  +'<div class="chips">'+srcChip(it)+(it.kind==='invoice'?'<span class="chip '+(it.status==='paid'?'':'am')+'" data-act="paid" data-id="'+id+'" style="cursor:pointer">'+(it.status==='paid'?'مدفوعة':'مستحقة')+' (اضغط للتبديل)</span>':'')+'</div>'
@@ -1257,7 +1320,7 @@ function side(){
  return '<div style="display:flex;align-items:center;gap:10px;margin-bottom:14px"><img src="'+LOGO+'" alt="" style="width:38px;height:38px;border-radius:9px"><b style="font-size:18px">أرشيف الجهات الرسمية</b></div>'
  +'<button class="btn pri" style="width:100%;margin-bottom:8px" data-act="scan">+ مسح ورقة</button><button class="btn" style="width:100%" data-act="pick">إضافة ملف</button>'
  +'<div class="sp"></div><div class="side-i" data-act="toLaunch"><span>🏠 الشاشة الرئيسية</span></div><div class="side-i '+(S.view==='home'?'on':'')+'" data-act="nav" data-v="home"><span>الأرشيف</span></div>'
- +'<div class="side-i '+(S.view==='list'&&!S.f.year&&!S.f.org&&!S.f.kind?'on':'')+'" data-act="all"><span>كل الملفات</span><span class="mu">'+VIS().filter(i=>i.org!=='مواعيدي').length+'</span></div>'
+ +'<div class="side-i '+(S.view==='list'&&!S.f.year&&!S.f.org&&!S.f.kind?'on':'')+'" data-act="all"><span>كل الملفات</span><span class="mu">'+VIS().filter(i=>!isApptIt(i)).length+'</span></div>'
  +'<div class="side-i" data-act="goFavs"><span>📍 عناوين</span></div><div class="side-i" data-act="goMgmt"><span>📊 إدارة</span></div>'
  +'<div class="side-i '+(S.view==='appts'?'on':'')+'" style="color:var(--am)" data-act="nav" data-v="appts"><span>المواعيد القادمة</span><span>'+upcoming().length+'</span></div>'
  +'<div class="side-i '+(S.view==='inv'?'on':'')+'" data-act="nav" data-v="inv"><span>الفواتير</span><span class="mu">'+VIS().filter(i=>i.kind==='invoice').length+'</span></div>'
@@ -1418,6 +1481,8 @@ const acts={
  async rvLow(){S.review.org='غير مهم';S.review.kind='doc';await acts.rvSave();},
  ghSync(){ghSync();},
  async ghTwo(){const g=GH();if(!g.repo||!g.token){toast('أدخل المستودع والرمز أولاً');return;}S.set.syncErr='';busy('مزامنة…',.3);const n=await ghPull();const m=S.set.syncErr?0:await stSync();unbusy();await runAuto();const ls=S.set.lastStat||{};toast(S.set.syncErr?'خطأ: '+S.set.syncErr:((n||m)?'تمت المزامنة':'كل شيء محدّث')+' · أونلاين: '+(ls.remote||0)+' ملف، هنا: '+S.items.length);render();},
+ rvOk(d){const it=S.items.find(i=>i.id===d.id);if(it){delete it.rv;putItem(it);render();}},
+ rvAll(){S.items.filter(i=>i.rv).forEach(i=>{delete i.rv;putItem(i);});render();},
  rvCancel(){S.review=null;S.view='home';render();setTimeout(nextSiteFile,300);},
  async rvSave(){const R=S.review;const org=clean1(R.org)||'غير مصنّف';
   const it={id:R.id,title:clean1(R.title)||'ورقة',subject:clean1(R.subject||''),org,date:R.date||today(),year:+(R.date||today()).slice(0,4),kind:R.kind,source:R.source,status:R.kind==='invoice'?'due':'',mailLink:R.mailLink||'',text:R.text,mimes:R.mimes,nb:R.blobs.length,appts:R.appts.filter(a=>a.date),account:'',createdAt:Date.now()};
@@ -1506,7 +1571,7 @@ document.addEventListener('change',e=>{const t=e.target;
  if(t.dataset.ghk){S.set.gh=Object.assign({},S.set.gh,{[t.dataset.ghk]:t.value.trim()});saveSet();pullSoon();}
  if(t.dataset.fb){const p=mget(S.favId);if(p){p[t.dataset.fb]=t.value;putMeta(p);if(t.dataset.fb==='phone')render();}}
  if(t.id==='fph'&&t.files[0]){favSavePhoto(S.favPhotoFor,t.files[0]);t.value='';}
- if(t.id==='fi'){processFiles(t.files,'file');t.value='';}});
+ if(t.id==='fi'){const fl=[...t.files];if(!S.addTo&&fl.length>1&&fl.every(isPdfF))bulkAdd(fl,'file');else processFiles(t.files,'file');t.value='';}});
 let _w=wide();window.addEventListener('resize',()=>{const n=wide();if(n===_w)return;_w=n;if(!S.review)render();});
 window.__back=()=>{const zz=document.getElementById('zoomimg');if(zz){zz.click();return true;}
  if(!$('#modal').hidden){$('#modal').hidden=true;return true;}
@@ -1578,6 +1643,7 @@ Object.assign(acts,{devOpts(){const m=$('#modal');m.hidden=false;const NM={files
   m.hidden=true;render();};}});
 
 /* ---------- start ---------- */
+try{setupDrop();}catch(e){}
 (async function(){
  S.view='launch';S.filesOK=false;const g0=gate('start');
  try{await openDB();await loadAll();if(navigator.storage&&navigator.storage.persist)navigator.storage.persist();}catch(e){toast('تعذّر فتح التخزين: '+e.message);}
