@@ -1,5 +1,6 @@
-const { app, BrowserWindow, Tray, Menu, nativeImage, session, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, session, shell, ipcMain, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs');
 let win, tray, quitting = false;
 
 if (!app.requestSingleInstanceLock()) { app.quit(); }
@@ -12,7 +13,7 @@ function create(hidden) {
     icon: path.join(__dirname, 'build', 'icon.png'),
     backgroundColor: '#F5F3EE',
     autoHideMenuBar: true,
-    webPreferences: { backgroundThrottling: false, contextIsolation: true }
+    webPreferences: { backgroundThrottling: false, contextIsolation: true, preload: path.join(__dirname, 'preload.js') }
   });
   win.setMenu(null);
   win.loadFile(path.join(__dirname, 'index.html'));
@@ -21,6 +22,24 @@ function create(hidden) {
   win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
 }
 function show() { if (!win) create(false); win.show(); win.focus(); }
+
+/* نسخة الملفات على مجلد بالكمبيوتر: كتابة فقط، لا حذف أبداً */
+const clean = (s) => String(s || '').replace(/[\\\/:*?"<>|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').replace(/^\.+/, '').trim().slice(0, 80) || 'x';
+ipcMain.handle('mbg:choose', async () => {
+  const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] });
+  return r.canceled || !r.filePaths[0] ? null : r.filePaths[0];
+});
+ipcMain.handle('mbg:write', async (_e, root, rel, b64) => {
+  if (!root || !fs.existsSync(root)) throw new Error('المجلد غير موجود');
+  const parts = String(rel).split('/').map(clean);
+  const dest = path.join(root, ...parts);
+  if (!path.resolve(dest).startsWith(path.resolve(root) + path.sep)) throw new Error('مسار غير مسموح');
+  const buf = Buffer.from(b64, 'base64');
+  if (fs.existsSync(dest) && fs.statSync(dest).size === buf.length) return 'same';
+  fs.mkdirSync(path.dirname(dest), { recursive: true });
+  fs.writeFileSync(dest, buf);
+  return 'written';
+});
 
 app.whenReady().then(() => {
   app.setAppUserModelId('com.mbg.archive');

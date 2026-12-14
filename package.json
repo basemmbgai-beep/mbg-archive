@@ -15,7 +15,7 @@
   "build": {
     "appId": "com.mbg.archive",
     "productName": "MBG Archive",
-    "files": ["main.js", "index.html", "build/icon.png", "build/icon.ico", "package.json"],
+    "files": ["main.js", "preload.js", "index.html", "build/icon.png", "build/icon.ico", "package.json"],
     "win": { "target": "nsis", "icon": "build/icon.ico" },
     "nsis": {
       "oneClick": false,

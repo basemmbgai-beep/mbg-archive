@@ -1155,6 +1155,18 @@ async function stSync(){const g=GH();if(_stRun||!g.repo||!g.token||!navigator.on
  catch(e){S.set.syncErr='حالة: '+String(e.message||e)+(/^404 /.test(String(e.message))?' (المستودع غير موجود أو الرمز بلا صلاحية كتابة Contents: write)':'');saveSet();}
  _stRun=false;if(ch){try{scheduleAll();}catch(e){}if(S.view!=='review')render();}return ch;}
 
+/* ---------- Windows: mirror files into a folder on this PC (write only, never deletes) ---------- */
+let _pcRun=false;
+async function pcMirror(){const root=S.set.pcDir;if(!window.mbgFs||!root||_pcRun)return 0;_pcRun=true;let n=0;S.set.pcDone=S.set.pcDone||{};
+ try{for(const it of VIS()){if(it.lock||!(it.nb>0)||isApptIt(it))continue;
+   for(let i=0;i<it.nb;i++){const b=await getBlob(it.id+':'+i);if(!b)continue;
+    const rel=(it.year||'0')+'/'+safeN(it.org)+'/'+safeN(it.title)+(it.nb>1?' ('+(i+1)+')':'')+extOf(b.type||(it.mimes||[])[i]);
+    const key=it.id+':'+i;if(S.set.pcDone[key]===rel+'|'+b.size)continue;
+    await window.mbgFs.write(root,rel,await b64(b));S.set.pcDone[key]=rel+'|'+b.size;n++;}}
+  saveSet();}catch(e){S.set.pcErr=String(e.message||e);saveSet();toast('نسخ المجلد: '+S.set.pcErr);}
+ _pcRun=false;return n;}
+setInterval(()=>{try{pcMirror();}catch(e){}},60000);
+
 /* ---------- address photos sync (mbg/_places/<id>.jpg + _t.jpg) ---------- */
 let _phRun=false;
 async function photoSync(){const g=GH();if(_phRun||!g.repo||!g.token||!navigator.onLine)return 0;_phRun=true;let ch=0;
@@ -1201,7 +1213,7 @@ async function ghPull(quiet){const g=GH();if(_pulling||!g.repo||!g.token||!navig
   unbusy();S.set.lastPull=Date.now();saveSet();}
  catch(e){unbusy();S.set.syncErr='سحب: '+String(e.message||e);saveSet();}
  _pulling=false;if(ch){try{scheduleAll();}catch(e){}toast('تمت مزامنة '+ch+' من الأونلاين');if(S.view!=='review')render();}return ch;}
-async function ghTwoWay(quiet){S.set.syncErr='';await ghPull(quiet);if(!S.set.syncErr)await stSync();if(!S.set.syncErr)await photoSync();await runAuto();}
+async function ghTwoWay(quiet){S.set.syncErr='';await ghPull(quiet);if(!S.set.syncErr)await stSync();if(!S.set.syncErr)await photoSync();await runAuto();pcMirror();}
 let _pt=0;const pullSoon=()=>{const g=GH();if(g.auto===false||!g.repo||!g.token)return;clearTimeout(_pt);_pt=setTimeout(()=>ghPull(true).then(()=>S.set.syncErr?0:stSync()).then(()=>S.set.syncErr?0:photoSync()).then(()=>runAuto()),2500);};
 setInterval(()=>{if(!document.hidden)pullSoon();},40000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullSoon();});
@@ -1302,7 +1314,7 @@ function vSettings(){
  +'<div class="card"><b>قراءة الأوراق (OCR)</b><label class="l">اللغات</label><select class="in" data-bind="set.lang" data-after="set"><option value="nld+eng" '+(S.set.lang==='nld+eng'?'selected':'')+'>هولندي + إنجليزي (أسرع)</option><option value="nld+eng+ara" '+(S.set.lang==='nld+eng+ara'?'selected':'')+'>هولندي + إنجليزي + عربي (أبطأ)</option></select><div class="s">القراءة تحتاج إنترنت أول مرة لتحميل ملفات اللغة.</div></div>'
  +'<div class="card"><b>خيارات المطور</b><div class="s">تغيير أيقونات وأسماء أزرار الشاشة الرئيسية.</div><div class="rowbtn"><button class="btn sm" data-act="devOpts">🛠 تعديل الأيقونات والأسماء</button></div></div>'
  +'<div class="card"><b>الحسابات (Gmail)</b><div class="s" style="margin-top:6px">ربط الإيميلات وسحب الرسائل الرسمية تلقائياً هو المرحلة الثانية. يحتاج إعداد إذن Google مرة وحدة.</div></div>'
- +'<div class="card"><b>النسخة الأونلاين (GitHub)</b><div class="s">مستودع خاص Private تنشئه أنت. الرمز يُحفظ على جهازك فقط. الرفع فقط، والحذف والتعديل بينتقلوا بين الأجهزة بالمزامنة.</div><input class="in" dir="ltr" data-ghk="repo" placeholder="username/repo" value="'+esc(GH().repo||'')+'"><input class="in" dir="ltr" type="password" data-ghk="token" placeholder="Fine-grained token (Contents: write)" value="'+esc(GH().token||'')+'"><div class="s">'+S.items.filter(i=>!(S.set.synced||{})[i.id]||(S.set.msync||{})[i.id]!==metaKey(i)).length+' ملف لم يُرفع بعد</div><div class="s" style="margin-top:6px">📲 <b>جهاز جديد؟</b> اكتب نفس المستودع والرمز واضغط «مزامنة بالاتجاهين» — بتنزل كل الملفات والمواعيد والعناوين مع صورها والملاحظات والمهام.</div><label class="s" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" data-ghauto '+(GH().auto!==false?'checked':'')+'> مزامنة تلقائية بين الأجهزة (رفع وسحب) بعد كل حفظ أو تعديل</label><div class="s">'+(S.set.lastSync?'آخر رفع تلقائي: '+new Date(S.set.lastSync).toLocaleString('ar'):'')+(S.set.syncErr?' · آخر خطأ: '+esc(S.set.syncErr):'')+'</div><div class="rowbtn"><button class="btn pri" data-act="ghSync">ارفع الآن</button><button class="btn" data-act="ghTwo">🔄 مزامنة بالاتجاهين الآن</button></div><div class="s">'+(S.set.lastPull?'آخر سحب: '+new Date(S.set.lastPull).toLocaleString('ar'):'')+'</div></div>'
+ +''+(window.mbgFs?'<div class="card"><b>📁 نسخة على مجلد بالكمبيوتر</b><div class="s">كل الملفات بتنحفظ تلقائياً بمجلد: السنة ‹ الجهة ‹ اسم الملف. الكتابة فقط، ولا يُحذف شيء هناك أبداً. (الملفات المقفولة والمخفية ما بتنسخ)</div><div class="s" dir="ltr" style="margin:6px 0">'+esc(S.set.pcDir||'لم يُختر مجلد')+'</div><div class="rowbtn"><button class="btn sm" data-act="pcChoose">اختيار المجلد</button>'+(S.set.pcDir?'<button class="btn sm pri" data-act="pcNow">نسخ الآن</button>':'')+'</div></div>':'')+'<div class="card"><b>النسخة الأونلاين (GitHub)</b><div class="s">مستودع خاص Private تنشئه أنت. الرمز يُحفظ على جهازك فقط. الرفع فقط، والحذف والتعديل بينتقلوا بين الأجهزة بالمزامنة.</div><input class="in" dir="ltr" data-ghk="repo" placeholder="username/repo" value="'+esc(GH().repo||'')+'"><input class="in" dir="ltr" type="password" data-ghk="token" placeholder="Fine-grained token (Contents: write)" value="'+esc(GH().token||'')+'"><div class="s">'+S.items.filter(i=>!(S.set.synced||{})[i.id]||(S.set.msync||{})[i.id]!==metaKey(i)).length+' ملف لم يُرفع بعد</div><div class="s" style="margin-top:6px">📲 <b>جهاز جديد؟</b> اكتب نفس المستودع والرمز واضغط «مزامنة بالاتجاهين» — بتنزل كل الملفات والمواعيد والعناوين مع صورها والملاحظات والمهام.</div><label class="s" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" data-ghauto '+(GH().auto!==false?'checked':'')+'> مزامنة تلقائية بين الأجهزة (رفع وسحب) بعد كل حفظ أو تعديل</label><div class="s">'+(S.set.lastSync?'آخر رفع تلقائي: '+new Date(S.set.lastSync).toLocaleString('ar'):'')+(S.set.syncErr?' · آخر خطأ: '+esc(S.set.syncErr):'')+'</div><div class="rowbtn"><button class="btn pri" data-act="ghSync">ارفع الآن</button><button class="btn" data-act="ghTwo">🔄 مزامنة بالاتجاهين الآن</button></div><div class="s">'+(S.set.lastPull?'آخر سحب: '+new Date(S.set.lastPull).toLocaleString('ar'):'')+'</div></div>'
  +'<div class="card"><b>فهرسة النصوص للبحث</b><div class="s">'+S.items.filter(i=>!(i.text||'').trim()).length+' ملف بلا نص مقروء. اضغط لقراءة نصوص الصور وملفات PDF الممسوحة وحفظها للبحث.</div><div class="rowbtn"><button class="btn" data-act="reindex">فهرسة الملفات الآن</button></div></div>'
  +'<div class="card"><b>تسجيل الدخول</b><div class="s">الاسم: MBG. كلمة السر الافتراضية 123456.</div>'
  +'<div style="margin-top:10px"><b class="s">كلمة سر البرنامج (عند فتح البرنامج)</b><div class="rowbtn" style="margin-top:4px"><button class="btn pri" data-act="setPin" data-w="p">تغيير</button>'+(ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button class="btn" data-act="bioToggle" data-w="p">'+(S.set.bio?'☝ إلغاء البصمة':'☝ تفعيل البصمة')+'</button>':'')+'</div></div>'
@@ -1436,6 +1448,8 @@ const acts={
    if(k==='chk'){st('جاري البحث…');const r=await checkUpdate();
     if(r==='new'){st('⬆️ هناك نسخة جديدة v'+S.newVer);m.querySelector('.rw').insertAdjacentHTML('afterbegin','<button class="btn" style="background:#f5c518;color:#222;border:0;font-weight:700" data-m="upd">⬆️ حمّل v'+S.newVer+'</button>');}
     else if(r==='ok')st('✓ أنت على آخر نسخة');else st('تعذّر الفحص، تأكد من الإنترنت');}};},
+ async pcChoose(){const d=await window.mbgFs.choose();if(!d)return;S.set.pcDir=d;S.set.pcDone={};saveSet();render();toast('جاري النسخ…');const n=await pcMirror();toast('تم نسخ '+n+' ملف');render();},
+ async pcNow(){toast('جاري النسخ…');const n=await pcMirror();toast(n?'تم نسخ '+n+' ملف جديد':'كل شي منسوخ من قبل');},
  apCat(d){S.apf.cat=d.v;render();},
  apSec(d){S.apSec=d.v;render();},
  async apDone(d){const x=apFind(d);if(!x)return;x.a.done=new Date().toISOString();cancelAppt(x.a);await putItem(x.it);render();toast('انحفظ بـ «رحنا عليها» ✓');},
