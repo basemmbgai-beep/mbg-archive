@@ -258,10 +258,10 @@ function remText(a,it,off){
  const head=off===2?'لا تنسَ موعدك بعد يومين':off===1?'موعدك غداً':'موعدك اليوم'+(a.time?' الساعة '+a.time:'');
  return{title:head,body:clean1(a.title+(a.place?' · '+a.place:'')+(a.dept?' · '+a.dept:'')+(it.nb?' · '+it.org+' · '+it.title:''))};}
 function scheduleItem(it){
- for(const a of it.appts||[])for(const off of offsFor(a)){
+ for(const a of it.appts||[]){if(a.done||a.arch){cancelAppt(a);continue;}for(const off of offsFor(a)){
   const id=remId(a.id,off),at=remTime(a,off);
   if(at>Date.now()+1000){if(ANDROID){const r=remText(a,it,off);ANDROID.schedule(id,at,r.title,r.body);}}
-  else if(ANDROID)ANDROID.cancel(id);}}
+  else if(ANDROID)ANDROID.cancel(id);}}}
 function cancelAppt(a){if(ANDROID)for(const off of OFFS)ANDROID.cancel(remId(a.id,off));}
 const scheduleAll=()=>S.items.forEach(scheduleItem);
 function beep(){try{const c=new (window.AudioContext||window.webkitAudioContext)();[880,660,880].forEach((f,i)=>{const o=c.createOscillator(),g=c.createGain();o.frequency.value=f;o.connect(g);g.connect(c.destination);const t=c.currentTime+i*.28;g.gain.setValueAtTime(.25,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.start(t);o.stop(t+.26);});}catch(e){}}
@@ -269,7 +269,7 @@ function notify(title,body){toast(title+' — '+body);beep();
  try{if('Notification' in window&&Notification.permission==='granted')new Notification(title,{body});}catch(e){}}
 function tickReminders(){ if(ANDROID)return;
  const fired=JSON.parse(localStorage.getItem('mbg_fired')||'{}');let ch=false;
- for(const it of S.items)for(const a of it.appts||[])for(const off of offsFor(a)){
+ for(const it of S.items)for(const a of it.appts||[])for(const off of a.done||a.arch?[]:offsFor(a)){
   const id=remId(a.id,off),at=remTime(a,off);
   if(at<=Date.now()&&Date.now()-at<12*3600e3&&!fired[id]){fired[id]=1;ch=true;const r=remText(a,it,off);notify(r.title,r.body);}}
  if(ch)localStorage.setItem('mbg_fired',JSON.stringify(fired));}
@@ -637,8 +637,11 @@ const IC={env:SVG('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 
 const SRC={camera:['بريد ورقي',IC.cam],file:['ملف',IC.file],mijn:['Mijn Overheid',IC.gov],gmail:['Gmail',IC.env],email:['إيميل',IC.env],other:['أخرى',IC.dot]};
 const srcChip=it=>{const [l,i]=SRC[it.source]||SRC.other;return '<span class="chip '+(it.source==='mijn'||it.source==='gmail'?'ac':'')+'">'+i+'<span '+(it.source==='mijn'?'dir="ltr"':'')+'>'+l+'</span>'+(it.account?' · '+esc(it.account):'')+'</span>';};
 const years=()=>{const y=[...new Set(VIS().map(i=>i.year))].sort((a,b)=>b-a);const c=new Date().getFullYear();if(!y.includes(c))y.unshift(c);return y;};
-function upcoming(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date>=today())o.push({a,it});}return o.sort((x,y)=>(x.a.date+x.a.time).localeCompare(y.a.date+y.a.time));}
-function pastAppts(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date<today())o.push({a,it});}return o.sort((x,y)=>y.a.date.localeCompare(x.a.date));}
+function apFind(d){const it=S.items.find(i=>i.id===d.id);const a=it&&(it.appts||[]).find(x=>x.id===d.a);return a?{it,a}:null;}
+function upcoming(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date>=today()&&!a.done&&!a.arch)o.push({a,it});}return o.sort((x,y)=>(x.a.date+x.a.time).localeCompare(y.a.date+y.a.time));}
+function pastAppts(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.date<today()&&!a.done&&!a.arch)o.push({a,it});}return o.sort((x,y)=>y.a.date.localeCompare(x.a.date));}
+function doneAppts(){const o=[];for(const it of VIS())for(const a of it.appts||[]){if(a.done||a.arch)o.push({a,it});}return o.sort((x,y)=>(y.a.done||y.a.date).localeCompare(x.a.done||x.a.date));}
+const apBtns=(a,it,arch)=>'<div class="rowbtn" style="margin:10px 0 0"><button class="btn sm pri" data-act="apDone" data-id="'+it.id+'" data-a="'+a.id+'">✅ تم — رحنا</button><button class="btn sm" data-act="apPost" data-id="'+it.id+'" data-a="'+a.id+'">⏩ تأجيل</button>'+(arch?'<button class="btn sm" data-act="apArch" data-id="'+it.id+'" data-a="'+a.id+'">🗄️ أرشفة</button>':'')+'</div>';
 const MED_RE=/دكتور|طبيب|طبيبة|مستشفى|عيادة|مركز صحي|صيدلية|اشعة|أشعة|تحليل|dokter|huisarts|arts\b|ziekenhuis|tandarts|gezondheidscentrum|apotheek|fysio|ggz|\bggd\b|kliniek|polikliniek|hospital|clinic|doctor|dentist|physio|إبرة|ابرة|إبر |حقنة|لقاح|تطعيم|تلقيح|\bprik|injectie|vaccin|spuit|bloedprik|vaccination|injection/i;
 const NEEDLE_RE=/إبرة|ابرة|إبر |حقنة|لقاح|تطعيم|تلقيح|\bprik|injectie|vaccin|spuit|bloedprik|vaccination|injection/i;
 const defPlace=(t,p)=>p||(NEEDLE_RE.test(t||'')?'Route 18':p);
@@ -999,13 +1002,15 @@ function apFilterBar(){const f=S.apf;const all=[];for(const it of VIS())for(cons
 function vAppts(){
  const up=upcoming().filter(x=>apPass(x.a,true)),past=pastAppts().filter(x=>apPass(x.a,S.apf.per==='custom'));S.apView=S.apView||'list';
  let h='<h1>المواعيد</h1><div class="rowbtn" style="margin:0 0 10px"><button class="btn sm '+(S.apView==='list'?'pri':'')+'" data-act="apView" data-v="list">قائمة</button><button class="btn sm '+(S.apView==='cal'?'pri':'')+'" data-act="apView" data-v="cal">تقويم</button><button class="btn sm" data-act="newAppt" data-d="'+(S.calDay||today())+'">+ موعد جديد</button><button class="btn sm pri" data-act="voiceAppt">🎤 بالصوت</button><button class="btn sm pri" data-act="scanMenu">🔍 ابحث عن مواعيد</button></div>';
+ const dn=doneAppts();h+='<div class="rowbtn" style="margin:0 0 10px"><button class="btn sm '+(S.apSec==='done'?'':'pri')+'" data-act="apSec" data-v="up">القادمة</button><button class="btn sm '+(S.apSec==='done'?'pri':'')+'" data-act="apSec" data-v="done">✅ رحنا عليها / المؤرشفة ('+dn.length+')</button></div>';
+ if(S.apSec==='done'){return h+(dn.length?dn.map(({a,it})=>'<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b><span class="chip ac">'+(a.done?'✅ رحنا '+fs(a.done.slice(0,10)):'🗄️ مؤرشف')+'</span></div><div style="margin:6px 0" dir="auto">'+esc(a.title)+(a.place?' · 📍 '+esc(pDisp(a.place)):'')+'</div>'+((a.moved||[]).length?'<div class="s">أُجِّل '+a.moved.length+' مرة (الأصلي: '+fs(a.moved[0].date)+')</div>':'')+'<div class="rowbtn" style="margin:8px 0 0"><button class="btn sm" data-act="apUndo" data-id="'+it.id+'" data-a="'+a.id+'">↩️ إرجاع للمواعيد</button></div></div>').join(''):'<div class="empty">ما في مواعيد منتهية بعد</div>');}
  h+=apFilterBar();
  if(S.apView==='cal')return h+vCal();
  h+='<div class="s">تُضاف تلقائياً من أي ورقة فيها موعد</div><div class="sp"></div>';
  if(!up.length)h+='<div class="empty">لا مواعيد قادمة</div>';
  h+=up.map(({a,it})=>{const n=daysTo(a.date);
-  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="'+medSt(a)+'margin:6px 0">'+esc(a.title)+(a.place?' · <span class="maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(pDisp(a.place))+'</span>'+(a.dept?' — '+esc(a.dept):''):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.place?parkLine(a.place):'')+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div></div>';}).join('');
- if(past.length)h+='<h2>مواعيد منتهية</h2>'+past.slice(0,10).map(({a,it})=>'<div class="row" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'"><div class="grow"><div class="t">'+fd(a.date)+' · '+esc(a.title)+'</div><div class="s" dir="auto">'+esc(it.org)+'</div></div></div>').join('');
+  return '<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:center"><b>'+fs(a.date)+(a.time?' · '+a.time:'')+'</b>'+dayChip(n)+'</div><div style="'+medSt(a)+'margin:6px 0">'+esc(a.title)+(a.place?' · <span class="maplink" data-act="goMapQ" data-q="'+esc(a.place)+'">📍 '+esc(pDisp(a.place))+'</span>'+(a.dept?' — '+esc(a.dept):''):'')+' · <span dir="ltr">'+esc(it.org)+'</span></div>'+(a.place?parkLine(a.place):'')+(a.note?'<div class="s">📝 '+esc(a.note)+'</div>':'')+(it.nb?'<div class="s" dir="auto">'+esc(it.title)+'</div>':'')+'<div class="chips" style="margin:8px 0 0">'+OFFS.map(o=>'<span class="chip ac '+(remTime(a,o)<Date.now()?'dim':'')+'">'+OFFLBL[o]+'</span>').join('')+'</div>'+apBtns(a,it,false)+'</div>';}).join('');
+ if(past.length)h+='<div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0">مواعيد فاتت ('+past.length+')</h2><button class="btn sm" data-act="apArchAll">🗄️ أرشفة الكل</button></div><div class="s">أكّد «تم — رحنا» أو أجّل أو أرشف المواعيد القديمة.</div>'+past.slice(0,30).map(({a,it})=>'<div class="card" data-act="editAppt" data-id="'+it.id+'" data-a="'+a.id+'" style="cursor:pointer"><div class="t"><b>'+fd(a.date)+(a.time?' · '+a.time:'')+'</b></div><div style="'+medSt(a)+'margin-top:4px" dir="auto">'+esc(a.title)+'</div>'+apBtns(a,it,true)+'</div>').join('');
  return h;}
 /* ---------- maps / favorites / management ---------- */
 function logVisit(key,label,kind){if(!key)return;const v={id:uid(),t:'visit',key,label:label||key,date:today(),kind:kind||'nav',ts:Date.now()};S.meta.push(v);putMeta(v);}
@@ -1412,6 +1417,18 @@ const acts={
     if(r==='new'){st('⬆️ هناك نسخة جديدة v'+S.newVer);m.querySelector('.rw').insertAdjacentHTML('afterbegin','<button class="btn" style="background:#f5c518;color:#222;border:0;font-weight:700" data-m="upd">⬆️ حمّل v'+S.newVer+'</button>');}
     else if(r==='ok')st('✓ أنت على آخر نسخة');else st('تعذّر الفحص، تأكد من الإنترنت');}};},
  apCat(d){S.apf.cat=d.v;render();},
+ apSec(d){S.apSec=d.v;render();},
+ async apDone(d){const x=apFind(d);if(!x)return;x.a.done=new Date().toISOString();cancelAppt(x.a);await putItem(x.it);render();toast('انحفظ بـ «رحنا عليها» ✓');},
+ async apArch(d){const x=apFind(d);if(!x)return;x.a.arch=true;cancelAppt(x.a);await putItem(x.it);render();toast('تمت الأرشفة');},
+ async apArchAll(){const l=pastAppts().filter(x=>apPass(x.a,S.apf.per==='custom'));if(!l.length)return;if(!confirm('أرشفة '+l.length+' موعد قديم؟'))return;for(const {a,it} of l){a.arch=true;cancelAppt(a);}for(const it of new Set(l.map(x=>x.it)))await putItem(it);render();toast('تمت أرشفة '+l.length);},
+ async apUndo(d){const x=apFind(d);if(!x)return;delete x.a.done;delete x.a.arch;await putItem(x.it);scheduleItem(x.it);render();toast('رجع للمواعيد');},
+ apPost(d){const x=apFind(d);if(!x)return;const {a,it}=x,m=$('#modal');m.hidden=false;
+  m.innerHTML='<div class="box"><p><b>⏩ تأجيل الموعد</b></p><div class="s" dir="auto" style="margin-bottom:8px">'+esc(a.title)+'<br>الموعد الحالي: '+fs(a.date)+(a.time?' · '+a.time:'')+'</div><label class="l">التاريخ الجديد</label><input class="in" type="date" id="pp_d" value="'+a.date+'"><label class="l">الوقت (اختياري)</label><input class="in" type="time" id="pp_t" value="'+(a.time||'')+'"><div class="rw" style="flex-direction:column;align-items:stretch;gap:8px;margin-top:10px"><button class="btn pri" data-m="ok">تأجيل</button><button class="btn" data-m="x">إلغاء</button></div></div>';
+  m.onclick=async ev=>{const b=ev.target.closest('[data-m]');if(!b)return;if(b.dataset.m==='x'){m.hidden=true;return;}
+   const nd=$('#pp_d').value;if(!nd){toast('اختر التاريخ الجديد');return;}
+   (a.moved=a.moved||[]).push({date:a.date,time:a.time||''});a.date=nd;a.time=$('#pp_t').value||'';delete a.done;delete a.arch;
+   if(!(it.nb>0)&&(it.appts||[]).length===1){it.date=nd;it.year=+nd.slice(0,4);}
+   m.hidden=true;await putItem(it);scheduleItem(it);render();toast('تم التأجيل إلى '+fs(nd));};},
  apPer(d){S.apf.per=d.v;render();},
  toLaunch(){S.view='launch';S.sel=null;render();},
  vBack(){if(S.view==='addr'){S.view='mgmt';render();return;}if(S.view==='fav'){S.view='favs';render();return;}if(S.view==='favs'&&S.fv&&S.fv.folder){const c=mget(S.fv.folder);S.fv.folder=c&&c.parent||null;render();return;}S.view=wide()?'home':'launch';render();},
