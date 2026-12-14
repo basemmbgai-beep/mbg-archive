@@ -467,13 +467,13 @@ async function processFiles(files,source,ocrCs){
    it.mimes=(it.mimes||[]).concat(mimes);it.nb=(it.nb||1)+blobs.length;it.text=((it.text||'')+'\n'+text).trim();it.trans='';await putItem(it);
    S.sel=it.id;render();toast('تمت الإضافة للملف ('+blobs.length+')');}catch(e){toast('تعذّرت الإضافة: '+e.message);}return;}}
  {const dp=findDup(text,files.length===1?await fileSha(files[0]):'');if(dp&&!confirm('هذا الملف موجود من قبل في الأرشيف: «'+dp.title+'» ('+dp.org+'). حفظه مرة ثانية؟'))return;}
- const a=analyze(text,files[0].name);
+ const a=analyze(text,files[0].name);payFix(a,text,files[0].name);
  S.review={id:uid(),blobs,mimes,text:text.trim(),title:a.name,subject:a.title,org:a.org,date:a.date,kind:a.kind,source:a.source||source,mailLink:'',appts:a.appts};
  S.view='review';S.sel=null;render();if(warn)toast(warn);}
 
 /* ---------- bulk drop / multi-file: auto name, icon, text, translation -> "جديد للمراجعة" ---------- */
 const ICONS=['📄','🏛️','🛡️','🏢','🧾','🩺','💉','💼','🏠','🚗','🎓','👶','💶','📮','⚖️','✈️'];
-function autoIcon(org,kind,text,title){const t=(org+' '+(text||'')+' '+(title||'')).toLowerCase();
+function autoIcon(org,kind,text,title){if(org==='قسائم الراتب')return '💵';const t=(org+' '+(text||'')+' '+(title||'')).toLowerCase();
  if(kind==='invoice')return '🧾';
  if(/belastingdienst|toeslagen|huurtoeslag|\bkvk\b|kiwa/.test(t))return '💶';
  if(/uwv|werk\.nl|sollicitatie|werkloos|\bww\b/.test(t))return '💼';
@@ -496,6 +496,8 @@ function findDup(text,sha){const n=dnorm(text);const sn=n.length>=80?shingles(n)
   if(lo>=200&&(m.includes(n)||n.includes(m))&&lo/hi>=0.85)return it;
   const sm=shingles(m);let c=0;for(const x of sn)if(sm.has(x))c++;const u=sn.size+sm.size-c;if(u&&c/u>=0.97)return it;}
  return null;}
+const PAY_RE=/loonstrook|salarisstrook|loonspecificatie|salarisspecificatie|payslip|قسيمة راتب|كشف راتب/i;
+function payFix(a,text,fname){if(!PAY_RE.test((text||'')+' '+(fname||'')))return false;a.org='قسائم الراتب';a.kind='doc';a.title=a.title||'';a.name='قسيمة راتب '+(a.date||'').slice(0,7);return true;}
 const isImgF=f=>(f.type||'').startsWith('image/');
 const isPdfF=f=>f.type==='application/pdf'||/\.pdf$/i.test(f.name||'');
 async function bulkAdd(files,source){
@@ -508,6 +510,7 @@ async function bulkAdd(files,source){
     try{if(isPdfF(f))text=await pdfText(await f.arrayBuffer(),f.name);else text=await ocrCanvases([await prep(f)],'قراءة الورقة…');}catch(e){}
     const sha=await fileSha(f);const dp=findDup(text,sha);if(dp){dups.push(dp.title);continue;}
     const a=analyze(text,f.name);{const h=analyze(text.slice(0,700),f.name);if(h.org&&h.org!=='غير مصنّف'&&h.org!==a.org){if(a.name)a.name=a.name.split(a.org).join(h.org);a.org=h.org;}}
+    payFix(a,text,f.name);
     const id=uid();
     const it={id,title:a.name,subject:a.title,org:clean1(a.org)||'غير مصنّف',date:a.date,year:+a.date.slice(0,4),kind:a.kind,source:a.source||source||'file',status:a.kind==='invoice'?'due':'',mailLink:'',text:text.trim(),mimes:[isPdfF(f)?'application/pdf':f.type],nb:1,appts:(a.appts||[]).filter(x=>x.date),account:'',createdAt:Date.now()+i,rv:1,sha};
     it.ic=autoIcon(it.org,it.kind,'',it.title);if(it.ic==='📄')it.ic=autoIcon(it.org,it.kind,it.text,it.title);
@@ -1299,7 +1302,7 @@ function vSettings(){
  +'<div class="card"><b>قراءة الأوراق (OCR)</b><label class="l">اللغات</label><select class="in" data-bind="set.lang" data-after="set"><option value="nld+eng" '+(S.set.lang==='nld+eng'?'selected':'')+'>هولندي + إنجليزي (أسرع)</option><option value="nld+eng+ara" '+(S.set.lang==='nld+eng+ara'?'selected':'')+'>هولندي + إنجليزي + عربي (أبطأ)</option></select><div class="s">القراءة تحتاج إنترنت أول مرة لتحميل ملفات اللغة.</div></div>'
  +'<div class="card"><b>خيارات المطور</b><div class="s">تغيير أيقونات وأسماء أزرار الشاشة الرئيسية.</div><div class="rowbtn"><button class="btn sm" data-act="devOpts">🛠 تعديل الأيقونات والأسماء</button></div></div>'
  +'<div class="card"><b>الحسابات (Gmail)</b><div class="s" style="margin-top:6px">ربط الإيميلات وسحب الرسائل الرسمية تلقائياً هو المرحلة الثانية. يحتاج إعداد إذن Google مرة وحدة.</div></div>'
- +'<div class="card"><b>النسخة الأونلاين (GitHub)</b><div class="s">مستودع خاص Private تنشئه أنت. الرمز يُحفظ على جهازك فقط. الرفع فقط، والحذف والتعديل بينتقلوا بين الأجهزة بالمزامنة.</div><input class="in" dir="ltr" data-ghk="repo" placeholder="username/repo" value="'+esc(GH().repo||'')+'"><input class="in" dir="ltr" type="password" data-ghk="token" placeholder="Fine-grained token (Contents: write)" value="'+esc(GH().token||'')+'"><div class="s">'+S.items.filter(i=>!(S.set.synced||{})[i.id]||(S.set.msync||{})[i.id]!==metaKey(i)).length+' ملف لم يُرفع بعد</div><label class="s" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" data-ghauto '+(GH().auto!==false?'checked':'')+'> مزامنة تلقائية بين الأجهزة (رفع وسحب) بعد كل حفظ أو تعديل</label><div class="s">'+(S.set.lastSync?'آخر رفع تلقائي: '+new Date(S.set.lastSync).toLocaleString('ar'):'')+(S.set.syncErr?' · آخر خطأ: '+esc(S.set.syncErr):'')+'</div><div class="rowbtn"><button class="btn pri" data-act="ghSync">ارفع الآن</button><button class="btn" data-act="ghTwo">🔄 مزامنة بالاتجاهين الآن</button></div><div class="s">'+(S.set.lastPull?'آخر سحب: '+new Date(S.set.lastPull).toLocaleString('ar'):'')+'</div></div>'
+ +'<div class="card"><b>النسخة الأونلاين (GitHub)</b><div class="s">مستودع خاص Private تنشئه أنت. الرمز يُحفظ على جهازك فقط. الرفع فقط، والحذف والتعديل بينتقلوا بين الأجهزة بالمزامنة.</div><input class="in" dir="ltr" data-ghk="repo" placeholder="username/repo" value="'+esc(GH().repo||'')+'"><input class="in" dir="ltr" type="password" data-ghk="token" placeholder="Fine-grained token (Contents: write)" value="'+esc(GH().token||'')+'"><div class="s">'+S.items.filter(i=>!(S.set.synced||{})[i.id]||(S.set.msync||{})[i.id]!==metaKey(i)).length+' ملف لم يُرفع بعد</div><div class="s" style="margin-top:6px">📲 <b>جهاز جديد؟</b> اكتب نفس المستودع والرمز واضغط «مزامنة بالاتجاهين» — بتنزل كل الملفات والمواعيد والعناوين مع صورها والملاحظات والمهام.</div><label class="s" style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" data-ghauto '+(GH().auto!==false?'checked':'')+'> مزامنة تلقائية بين الأجهزة (رفع وسحب) بعد كل حفظ أو تعديل</label><div class="s">'+(S.set.lastSync?'آخر رفع تلقائي: '+new Date(S.set.lastSync).toLocaleString('ar'):'')+(S.set.syncErr?' · آخر خطأ: '+esc(S.set.syncErr):'')+'</div><div class="rowbtn"><button class="btn pri" data-act="ghSync">ارفع الآن</button><button class="btn" data-act="ghTwo">🔄 مزامنة بالاتجاهين الآن</button></div><div class="s">'+(S.set.lastPull?'آخر سحب: '+new Date(S.set.lastPull).toLocaleString('ar'):'')+'</div></div>'
  +'<div class="card"><b>فهرسة النصوص للبحث</b><div class="s">'+S.items.filter(i=>!(i.text||'').trim()).length+' ملف بلا نص مقروء. اضغط لقراءة نصوص الصور وملفات PDF الممسوحة وحفظها للبحث.</div><div class="rowbtn"><button class="btn" data-act="reindex">فهرسة الملفات الآن</button></div></div>'
  +'<div class="card"><b>تسجيل الدخول</b><div class="s">الاسم: MBG. كلمة السر الافتراضية 123456.</div>'
  +'<div style="margin-top:10px"><b class="s">كلمة سر البرنامج (عند فتح البرنامج)</b><div class="rowbtn" style="margin-top:4px"><button class="btn pri" data-act="setPin" data-w="p">تغيير</button>'+(ANDROID&&ANDROID.canBio&&ANDROID.canBio()?'<button class="btn" data-act="bioToggle" data-w="p">'+(S.set.bio?'☝ إلغاء البصمة':'☝ تفعيل البصمة')+'</button>':'')+'</div></div>'
