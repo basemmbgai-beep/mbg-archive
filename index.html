@@ -1073,7 +1073,7 @@ function vMgmt(){S.mg=S.mg||{sort:'n',open:null};const all=mgmtData();
  return h;}
 async function fillFavImgs(){for(const el of document.querySelectorAll('[data-img]')){const p=mget(el.dataset.img);if(!p||!p.photo)continue;const b=await getBlob('fav:'+p.id);if(b){el.style.backgroundImage='url('+URL.createObjectURL(b)+')';el.classList.add('hasimg');el.innerHTML='';}}}
 function mkFolder(){}
-async function favSavePhoto(id,file){const p=mget(id);if(!p)return;try{const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const mk=async(mx,q)=>{const k=Math.min(1,mx/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return cvBlob(c,q);};await putBlob('fav:'+id,await mk(480,.78));await putBlob('favf:'+id,await mk(1800,.85));p.photo=true;await putMeta(p);render();}catch(e){toast('تعذّر حفظ الصورة');}}
+async function favSavePhoto(id,file){const p=mget(id);if(!p)return;try{const bmp=await createImageBitmap(file,{imageOrientation:'from-image'});const mk=async(mx,q)=>{const k=Math.min(1,mx/Math.max(bmp.width,bmp.height));const c=document.createElement('canvas');c.width=Math.round(bmp.width*k);c.height=Math.round(bmp.height*k);c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return cvBlob(c,q);};await putBlob('fav:'+id,await mk(480,.78));await putBlob('favf:'+id,await mk(1800,.85));p.photo=true;p.pv=Date.now();(S.set.phLoc=S.set.phLoc||{})[id]=p.pv;saveSet();await putMeta(p);render();}catch(e){toast('تعذّر حفظ الصورة');}}
 async function favMove(id,dir){const o=mget(id);const sib=(o.t==='folder'?fvFolders(o.parent):fvPlaces(o.folder));const i=sib.findIndex(x=>x.id===id),j=i+dir;if(j<0||j>=sib.length)return;
  sib.forEach((x,k)=>x.order=k+1);const a=sib[i],b=sib[j];[a.order,b.order]=[b.order,a.order];await putMeta(a);await putMeta(b);for(const x of sib)if(x!==a&&x!==b)await putMeta(x);render();}
 function pickFolder(msg,opts,cur){return new Promise(res=>{const m=$('#modal');m.hidden=false;
@@ -1152,6 +1152,23 @@ async function stSync(){const g=GH();if(_stRun||!g.repo||!g.token||!navigator.on
  catch(e){S.set.syncErr='حالة: '+String(e.message||e)+(/^404 /.test(String(e.message))?' (المستودع غير موجود أو الرمز بلا صلاحية كتابة Contents: write)':'');saveSet();}
  _stRun=false;if(ch){try{scheduleAll();}catch(e){}if(S.view!=='review')render();}return ch;}
 
+/* ---------- address photos sync (mbg/_places/<id>.jpg + _t.jpg) ---------- */
+let _phRun=false;
+async function photoSync(){const g=GH();if(_phRun||!g.repo||!g.token||!navigator.onLine)return 0;_phRun=true;let ch=0;
+ try{S.set.phLoc=S.set.phLoc||{};S.set.phUp=S.set.phUp||{};
+  for(const p of S.meta.filter(x=>x.t==='place'&&x.photo)){const id=p.id,pv=p.pv||0;
+   const bf=await getBlob('favf:'+id),bt=await getBlob('fav:'+id);
+   if((bf||bt)&&S.set.phLoc[id]===undefined)S.set.phLoc[id]=pv;
+   if((bf||bt)&&S.set.phLoc[id]===pv){
+    if(S.set.phUp[id]!==pv){if(bf)await ghPut('mbg/_places/'+id+'.jpg',await b64(bf));if(bt)await ghPut('mbg/_places/'+id+'_t.jpg',await b64(bt));S.set.phUp[id]=pv;saveSet();}
+   }else{
+    const gt=await ghApi('mbg/_places/'+id+'_t.jpg?t='+Date.now());if(!gt.ok)continue;
+    const bt2=new Blob([unb64((await gt.json()).content)],{type:'image/jpeg'});await putBlob('fav:'+id,bt2);
+    const gf=await ghApi('mbg/_places/'+id+'.jpg?t='+Date.now());if(gf.ok){await putBlob('favf:'+id,new Blob([unb64((await gf.json()).content)],{type:'image/jpeg'}));}
+    S.set.phLoc[id]=pv;S.set.phUp[id]=pv;saveSet();ch++;}}
+ }catch(e){S.set.syncErr='صور العناوين: '+String(e.message||e);saveSet();}
+ _phRun=false;if(ch&&S.view!=='review')render();return ch;}
+
 /* ---------- two-way sync (pull from GitHub) ---------- */
 async function ghRaw(url){const g=GH();return fetch(url,{headers:{Authorization:'Bearer '+g.token,Accept:'application/vnd.github+json'}});}
 const unb64=t=>{const bin=atob(String(t).replace(/\s/g,''));const u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u;};
@@ -1181,8 +1198,8 @@ async function ghPull(quiet){const g=GH();if(_pulling||!g.repo||!g.token||!navig
   unbusy();S.set.lastPull=Date.now();saveSet();}
  catch(e){unbusy();S.set.syncErr='سحب: '+String(e.message||e);saveSet();}
  _pulling=false;if(ch){try{scheduleAll();}catch(e){}toast('تمت مزامنة '+ch+' من الأونلاين');if(S.view!=='review')render();}return ch;}
-async function ghTwoWay(quiet){S.set.syncErr='';await ghPull(quiet);if(!S.set.syncErr)await stSync();await runAuto();}
-let _pt=0;const pullSoon=()=>{const g=GH();if(g.auto===false||!g.repo||!g.token)return;clearTimeout(_pt);_pt=setTimeout(()=>ghPull(true).then(()=>S.set.syncErr?0:stSync()).then(()=>runAuto()),2500);};
+async function ghTwoWay(quiet){S.set.syncErr='';await ghPull(quiet);if(!S.set.syncErr)await stSync();if(!S.set.syncErr)await photoSync();await runAuto();}
+let _pt=0;const pullSoon=()=>{const g=GH();if(g.auto===false||!g.repo||!g.token)return;clearTimeout(_pt);_pt=setTimeout(()=>ghPull(true).then(()=>S.set.syncErr?0:stSync()).then(()=>S.set.syncErr?0:photoSync()).then(()=>runAuto()),2500);};
 setInterval(()=>{if(!document.hidden)pullSoon();},40000);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)pullSoon();});
 window.addEventListener('online',pullSoon);
