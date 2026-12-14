@@ -307,7 +307,8 @@ async function renderPdfInto(box,blob){
 /* ---------- locks: hidden folders, locked files, app PIN ---------- */
 S.unl=new Set();S.set.hid=S.set.hid||{};
 const hidOrg=o=>S.set.hid&&S.set.hid[o]&&!S.unl.has('o:'+o);
-function VIS(){return S.items.filter(it=>!hidOrg(it.org));}
+function VIS(){return S.items.filter(it=>!hidOrg(it.org)&&!it.rv);}
+const NEWF=()=>S.items.filter(it=>it.rv&&!hidOrg(it.org));
 async function pwHash(pw,salt){const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveBits']);
  const bits=await crypto.subtle.deriveBits({name:'PBKDF2',salt:Uint8Array.from(atob(salt),c=>c.charCodeAt(0)),iterations:100000,hash:'SHA-256'},k,256);
  return btoa(String.fromCharCode(...new Uint8Array(bits)));}
@@ -522,7 +523,7 @@ async function bulkAdd(files,source){
   }
  }finally{unbusy();}
  sortItems();S.review=null;S.sel=null;S.view='home';render();
- toast((ok?'أُضيف '+ok+' ملف للمراجعة':'ما أُضيف شي')+(tr<ok?' · ترجمة '+tr+' فقط (تحتاج إنترنت)':' مع الترجمة')+(fail?' · فشل '+fail:'')+(dups.length?' · تخطّيت '+dups.length+' مكرّر (موجود من قبل: '+dups.slice(0,2).join('، ')+')':''));}
+ toast((ok?'أُضيف '+ok+' ملف إلى «ملفات جديدة بحاجة إلى مراجعة»':'ما أُضيف شي')+(tr<ok?' · ترجمة '+tr+' فقط (تحتاج إنترنت)':' مع الترجمة')+(fail?' · فشل '+fail:'')+(dups.length?' · تخطّيت '+dups.length+' مكرّر (موجود من قبل: '+dups.slice(0,2).join('، ')+')':''));}
 function setupDrop(){let dep=0;const ov=document.createElement('div');ov.id='dropov';ov.style.cssText='display:none;position:fixed;inset:0;z-index:99999;background:rgba(15,110,110,.88);color:#fff;align-items:center;justify-content:center;font-size:24px;font-weight:700;text-align:center;padding:20px';
  ov.innerHTML='<div>أفلت الملفات هنا<div style="font-size:15px;font-weight:400;margin-top:8px">PDF أو صور — بتنضاف تلقائياً مع الاسم والأيقونة والترجمة</div></div>';document.body.appendChild(ov);
  const has=e=>e.dataTransfer&&[...(e.dataTransfer.types||[])].includes('Files');
@@ -700,9 +701,9 @@ function vHome(){
  let h='<h1>الأرشيف</h1>'+gsBox();
  if(false&&nx){const n=daysTo(nx.a.date);h+='<div class="alert"><b>موعد قريب: '+fs(nx.a.date)+(nx.a.time?' · '+nx.a.time:'')+' ('+dayLbl(n)+')</b>'+esc(nx.a.title)+' – <span dir="ltr">'+esc(nx.it.org)+'</span></div>';}
  h+='<div class="chips">'+years().map(y=>'<span class="pill '+(y===yr?'on':'')+'" data-act="year" data-y="'+y+'">'+y+'</span>').join('')+'</div>';
- if(!VIS().length)h+='<div class="empty"><p><b>الأرشيف فاضي</b></p><p>صوّر أول ورقة أو أضف ملف PDF، والبرنامج بيقرأها وبيصنّفها وبيكتشف المواعيد.</p><div class="rowbtn"><button class="btn pri" data-act="scan">مسح ورقة</button><button class="btn" data-act="pick">إضافة ملف</button></div></div>';
- else{
-  const nw=VIS().filter(i=>i.rv);if(nw.length)h+='<div class="card" style="border-color:var(--ac)"><b>ملفات جديدة للمراجعة ('+nw.length+')</b><div class="s">الاسم والأيقونة والترجمة انحطّوا تلقائياً — افتح الملف وعدّل إذا بدك، وبعدين «تمت المراجعة».</div>'+nw.sort((a,b)=>b.createdAt-a.createdAt).map(itemRow).join('')+'<div class="rowbtn"><button class="btn sm" data-act="rvAll">✓ تمت مراجعة الكل</button></div></div>';
+ const nw=NEWF();if(nw.length)h+='<div class="card" style="border-color:var(--ac)"><b>ملفات جديدة بحاجة إلى مراجعة ('+nw.length+')</b><div class="s">الاسم والجهة والأيقونة والترجمة انحطّوا تلقائياً. افتح ملف، عدّل إذا بدك، واضغط «حفظ» ليروح لمكانه (السنة ‹ الجهة).</div>'+nw.sort((a,b)=>b.createdAt-a.createdAt).map(itemRow).join('')+'<div class="rowbtn"><button class="btn sm" data-act="rvAll">✓ حفظ الكل</button></div></div>';
+ if(!VIS().length&&!nw.length)h+='<div class="empty"><p><b>الأرشيف فاضي</b></p><p>صوّر أول ورقة أو أضف ملف PDF، والبرنامج بيقرأها وبيصنّفها وبيكتشف المواعيد.</p><div class="rowbtn"><button class="btn pri" data-act="scan">مسح ورقة</button><button class="btn" data-act="pick">إضافة ملف</button></div></div>';
+ else if(VIS().length){
   h+='<h2>الجهات في '+yr+'</h2><div class="grid2">'+(Object.keys(g).sort().map(o=>'<div class="org" data-act="org" data-o="'+esc(o)+'" data-y="'+yr+'"><b>'+esc(o)+'</b><span class="s">'+g[o]+' ملف</span></div>').join('')||'<div class="s">لا ملفات في هذه السنة</div>')+'</div>';
   h+='<h2>آخر ما أُضيف</h2>'+VIS().filter(i=>!isApptIt(i)).sort((a,b)=>b.createdAt-a.createdAt).slice(0,5).map(itemRow).join('');
   h+='<div class="row" style="background:var(--acb);border-color:#BFD8D5" data-act="nav" data-v="inv"><div class="grow"><b style="color:var(--ac2)">الفواتير</b></div><span class="s" style="color:var(--ac2)">'+inv.length+' فاتورة · '+cos+' شركات</span></div>';}
@@ -1338,7 +1339,7 @@ function vDetail(it){
  if(!it)return '<div class="empty">اختر ملفاً من القائمة</div>';
  const id=it.id,mail=it.mailLink;
  return '<div class="s">الأرشيف ‹ '+(it.kind==='invoice'?'فواتير':it.year)+' ‹ <span dir="ltr">'+esc(it.org)+'</span></div>'
- +(it.rv?'<div class="alert" style="background:var(--acb);color:var(--ac2)">ملف جديد للمراجعة <button class="btn sm" data-act="rvOk" data-id="'+id+'">✓ تمت المراجعة</button></div>':'')
+ +(it.rv?'<div class="alert" style="background:var(--acb);color:var(--ac2)">ملف جديد بحاجة إلى مراجعة <button class="btn sm pri" data-act="rvOk" data-id="'+id+'">✓ حفظ</button></div>':'')
  +'<label class="l">الأيقونة</label><input class="in" style="width:90px;font-size:20px;text-align:center" list="icons" data-ibind="ic" data-id="'+id+'" value="'+esc(it.ic||'')+'"><datalist id="icons">'+ICONS.map(x=>'<option value="'+x+'">').join('')+'</datalist>'
  +'<label class="l">اسم الملف</label><div style="display:flex;gap:6px"><input class="in" style="margin:0 0 8px" dir="auto" data-ibind="title" data-id="'+id+'" value="'+esc(it.title)+'"><button class="btn sm" style="margin-top:4px" data-act="sugg" data-id="'+id+'">اقترح اسماً</button></div>'+(it.subject?'<div class="s" style="margin-bottom:6px">عنوان الرسالة الأصلي: <span dir="auto">'+esc(it.subject)+'</span></div>':'')
  +'<div class="grid2"><div><label class="l">الجهة / الشركة (اكتب اسماً جديداً لإنشاء مجلد جديد أو اختر موجوداً)</label><input class="in" dir="auto" list="orgs" data-ibind="org" data-id="'+id+'" value="'+esc(it.org)+'"><datalist id="orgs">'+[...new Set(VIS().map(x=>x.org))].map(o=>'<option value="'+esc(o)+'">').join('')+'</datalist></div><div><label class="l">التاريخ</label><input class="in" type="date" data-ibind="date" data-id="'+id+'" value="'+esc(it.date)+'"></div></div>'
@@ -1532,8 +1533,8 @@ const acts={
  async rvLow(){S.review.org='غير مهم';S.review.kind='doc';await acts.rvSave();},
  ghSync(){ghSync();},
  async ghTwo(){const g=GH();if(!g.repo||!g.token){toast('أدخل المستودع والرمز أولاً');return;}S.set.syncErr='';busy('مزامنة…',.3);const n=await ghPull();const m=S.set.syncErr?0:await stSync();unbusy();await runAuto();const ls=S.set.lastStat||{};toast(S.set.syncErr?'خطأ: '+S.set.syncErr:((n||m)?'تمت المزامنة':'كل شيء محدّث')+' · أونلاين: '+(ls.remote||0)+' ملف، هنا: '+S.items.length);render();},
- rvOk(d){const it=S.items.find(i=>i.id===d.id);if(it){delete it.rv;putItem(it);render();}},
- rvAll(){S.items.filter(i=>i.rv).forEach(i=>{delete i.rv;putItem(i);});render();},
+ rvOk(d){const it=S.items.find(i=>i.id===d.id);if(it){delete it.rv;putItem(it);S.view='home';S.sel=null;render();toast('انحفظ في «'+it.org+'» ‹ '+it.year);}},
+ rvAll(){const l=S.items.filter(i=>i.rv);l.forEach(i=>{delete i.rv;putItem(i);});render();toast('انحفظ '+l.length+' ملف بأماكنهم');},
  rvCancel(){S.review=null;S.view='home';render();setTimeout(nextSiteFile,300);},
  async rvSave(){const R=S.review;const org=clean1(R.org)||'غير مصنّف';
   const it={id:R.id,title:clean1(R.title)||'ورقة',subject:clean1(R.subject||''),org,date:R.date||today(),year:+(R.date||today()).slice(0,4),kind:R.kind,source:R.source,status:R.kind==='invoice'?'due':'',mailLink:R.mailLink||'',text:R.text,mimes:R.mimes,nb:R.blobs.length,appts:R.appts.filter(a=>a.date),account:'',createdAt:Date.now()};
