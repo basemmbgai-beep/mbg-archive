@@ -1,6 +1,6 @@
 {
-  "version": "1.31",
+  "version": "1.32",
   "setupUrl": "https://github.com/basemmbgai-beep/mbg-archive/raw/main/MBG-Archive-Setup.exe",
   "apkUrl": "https://github.com/basemmbgai-beep/mbg-archive/raw/main/MBG-Archive.apk",
-  "notes": "لوغو أزرق نيون بكل مكان، اختصار سطح مكتب، إلغاء تنزيل، أنيميشن، مكان خاص."
+  "notes": "إصلاح تنزيل ملف البرنامج والاختصار."
 }
