@@ -1,6 +1,6 @@
 {
-  "version": "1.36",
+  "version": "1.37",
   "setupUrl": "https://github.com/basemmbgai-beep/mbg-archive/raw/main/MBG-Archive-Setup.exe",
   "apkUrl": "https://github.com/basemmbgai-beep/mbg-archive/raw/main/MBG-Archive.apk",
-  "notes": "كل الملفات والصور والأرشفة التلقائية."
+  "notes": "شاشة كلمة السر على قد الشاشة."
 }
