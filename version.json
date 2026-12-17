@@ -1,6 +1,6 @@
 {
-  "version": "1.32",
+  "version": "1.33",
   "setupUrl": "https://github.com/basemmbgai-beep/mbg-archive/raw/main/MBG-Archive-Setup.exe",
   "apkUrl": "https://github.com/basemmbgai-beep/mbg-archive/raw/main/MBG-Archive.apk",
-  "notes": "إصلاح تنزيل ملف البرنامج والاختصار."
+  "notes": "كلمة سر بالكيبورد وفتح تلقائي، قائمة عرض ويندوز، موعد جديد."
 }
