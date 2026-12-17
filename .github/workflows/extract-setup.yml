@@ -34,7 +34,7 @@ jobs:
           fi
           echo "Using: $EXE"
           cp "$EXE" MBG-Archive-Setup.exe
-          cp MBG-Archive-v1.39.apk MBG-Archive.apk 2>/dev/null || cp MBG-Archive-v1.38.apk MBG-Archive.apk
+          cp MBG-Archive-v1.39.apk MBG-Archive.apk 2>/dev/null || cp MBG-Archive-v1.37.apk MBG-Archive.apk
           rm -rf extracted
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
