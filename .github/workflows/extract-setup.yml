@@ -1,11 +1,12 @@
-name: Extract Setup v1.36
+name: Extract Setup v1.37
 
 on:
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/extract-setup.yml'
-      - 'MBG-Archive-Setup-v1.36.zip'
+      - 'MBG-Archive-Setup-v1.37.zip'
+      - 'MBG-Archive-v1.37.apk'
 
 permissions:
   contents: write
@@ -18,10 +19,10 @@ jobs:
       - name: Extract exe from zip
         run: |
           set -e
-          unzip -l MBG-Archive-Setup-v1.36.zip
+          unzip -l MBG-Archive-Setup-v1.37.zip
           rm -rf extracted
           mkdir extracted
-          unzip -o MBG-Archive-Setup-v1.36.zip -d extracted
+          unzip -o MBG-Archive-Setup-v1.37.zip -d extracted
           find extracted -type f -print
           EXE=$(find extracted -type f -iname 'MBG-Archive-Setup.exe' | head -n 1)
           if [ -z "$EXE" ]; then
@@ -33,11 +34,12 @@ jobs:
           fi
           echo "Using: $EXE"
           cp "$EXE" MBG-Archive-Setup.exe
-          ls -lh MBG-Archive-Setup.exe
-      - name: Commit exe to main
+          cp MBG-Archive-v1.37.apk MBG-Archive.apk
+          ls -lh MBG-Archive-Setup.exe MBG-Archive.apk
+      - name: Commit exe and apk to main
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add MBG-Archive-Setup.exe
-          git diff --cached --quiet || git commit -m "Add MBG Archive Setup v1.36 exe"
+          git add MBG-Archive-Setup.exe MBG-Archive.apk
+          git diff --cached --quiet || git commit -m "Add MBG Archive Setup v1.37 exe and MBG-Archive.apk"
           git push
