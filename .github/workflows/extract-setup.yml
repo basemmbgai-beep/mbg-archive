@@ -1,12 +1,12 @@
-name: Extract Setup v1.40
+name: Extract Setup v1.41
 
 on:
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/extract-setup.yml'
-      - 'MBG-Archive-Setup-v1.40.zip'
-      - 'MBG-Archive-v1.40.apk'
+      - 'MBG-Archive-Setup-v1.41.zip'
+      - 'MBG-Archive-v1.41.apk'
 
 permissions:
   contents: write
@@ -19,10 +19,10 @@ jobs:
       - name: Extract exe from zip
         run: |
           set -e
-          unzip -l MBG-Archive-Setup-v1.40.zip
+          unzip -l MBG-Archive-Setup-v1.41.zip
           rm -rf extracted
           mkdir extracted
-          unzip -o MBG-Archive-Setup-v1.40.zip -d extracted
+          unzip -o MBG-Archive-Setup-v1.41.zip -d extracted
           find extracted -type f -print
           EXE=$(find extracted -type f -iname 'MBG-Archive-Setup.exe' | head -n 1)
           if [ -z "$EXE" ]; then
@@ -34,7 +34,7 @@ jobs:
           fi
           echo "Using: $EXE"
           cp "$EXE" MBG-Archive-Setup.exe
-          cp MBG-Archive-v1.40.apk MBG-Archive.apk 2>/dev/null || cp MBG-Archive-v1.37.apk MBG-Archive.apk
+          cp MBG-Archive-v1.41.apk MBG-Archive.apk 2>/dev/null || cp MBG-Archive-v1.37.apk MBG-Archive.apk
           rm -rf extracted
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -43,5 +43,5 @@ jobs:
             echo "No changes"
             exit 0
           fi
-          git commit -m "Extract MBG Archive v1.40 Setup exe and APK"
+          git commit -m "Extract MBG Archive v1.41 Setup exe and APK"
           git push
