@@ -1,12 +1,5 @@
 {
-  "version": "1.41",
-  "setupUrl": "https://github.com/basemmbgai-beep/mbg-archive/raw/main/MBG-Archive-Setup.exe",
-  "apkUrl": "https://github.com/basemmbgai-beep/mbg-archive/raw/main/MBG-Archive.apk",
-  "notes": "شاشة كلمة السر على قد الشاشة."
+  "version": "1.48",
+  "setupUrl": "https://github.com/basemmbgai-beep/mbg-archive/releases/download/windows/MBG-Archive-Setup.exe",
+  "notes": "المزامنة يدوية بس بزر المزامنة معك، والمربعات ما بترجع تتعلم لحالها، وزر التحديث بيظهر بس في نسخة جديدة."
 }
-
-
-
-
-
-
